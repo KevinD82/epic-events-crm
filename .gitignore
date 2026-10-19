@@ -1,0 +1,13 @@
+# Secrets
+.env
+
+# Environnement virtuel
+env/
+
+# Fichiers générés par Python
+__pycache__/
+*.pyc
+
+# Couverture de tests
+.coverage
+htmlcov/
