@@ -49,3 +49,19 @@ def validate_password(password: str) -> str:
     if not any(not char.isalnum() for char in password):
         raise ValueError("Le mot de passe doit contenir au moins un caractère spécial.")
     return password
+
+
+def validate_required_text(value: str, field_name: str, max_length: int) -> str:
+    """Nettoie un texte obligatoire et vérifie sa longueur.
+
+    Retourne le texte sans espaces au début ni à la fin.
+    Lève ValueError si le texte est vide ou trop long.
+    """
+    value = value.strip()
+    if not value:
+        raise ValueError(f"Le champ « {field_name} » est obligatoire.")
+    if len(value) > max_length:
+        raise ValueError(
+            f"Le champ « {field_name} » ne doit pas dépasser {max_length} caractères."
+        )
+    return value
