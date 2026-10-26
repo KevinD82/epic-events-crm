@@ -1,22 +1,13 @@
-import os
+"""Vérifie que l'application se connecte à PostgreSQL avec son compte dédié.
 
-from dotenv import load_dotenv
-from sqlalchemy import create_engine, text
-from sqlalchemy.engine import URL
+Usage : python test_connection.py
+"""
 
-load_dotenv()  # lit le fichier .env
+from sqlalchemy import text
 
-url = URL.create(
-    "postgresql+psycopg",
-    username=os.getenv("DB_USER"),
-    password=os.getenv("DB_PASSWORD"),
-    host=os.getenv("DB_HOST"),
-    port=int(os.getenv("DB_PORT")),
-    database=os.getenv("DB_NAME"),
-)
+from crm.database import engine
 
-engine = create_engine(url)
-
-with engine.connect() as conn:
-    result = conn.execute(text("SELECT current_user, current_database()"))
-    print(result.one())
+if __name__ == "__main__":
+    with engine.connect() as conn:
+        result = conn.execute(text("SELECT current_user, current_database()"))
+        print(result.one())
