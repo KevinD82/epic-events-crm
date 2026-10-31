@@ -6,6 +6,9 @@ from pathlib import Path
 
 import jwt
 from dotenv import load_dotenv
+from sqlalchemy.orm import Session
+
+from crm.models import Employee
 
 load_dotenv()
 
@@ -91,3 +94,19 @@ def load_token() -> str:
 def delete_token() -> None:
     """Supprime le jeton enregistré (déconnexion). Ne fait rien s'il n'existe pas."""
     TOKEN_FILE.unlink(missing_ok=True)
+
+
+def get_current_employee(session: Session) -> Employee:
+    """Retourne l'employé connecté, d'après le jeton enregistré.
+
+    Lève AuthenticationError s'il n'y a pas de jeton valide
+    ou si le compte n'existe plus en base.
+    """
+    employee_id = decode_access_token(load_token())
+    employee = session.get(Employee, employee_id)
+    if employee is None:
+        delete_token()
+        raise AuthenticationError(
+            "Vous n'êtes pas connecté : utilisez la commande login."
+        )
+    return employee
