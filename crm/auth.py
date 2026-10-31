@@ -2,6 +2,7 @@
 
 import os
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import jwt
 from dotenv import load_dotenv
@@ -10,6 +11,7 @@ load_dotenv()
 
 ALGORITHM = "HS256"
 DEFAULT_EXPIRATION_HOURS = 4
+TOKEN_FILE = Path.home() / ".epicevents" / "token"
 
 
 class AuthenticationError(Exception):
@@ -64,3 +66,28 @@ def decode_access_token(token: str) -> int:
             "Jeton invalide : reconnectez-vous avec la commande login."
         ) from error
     return int(payload["sub"])
+
+
+def save_token(token: str) -> None:
+    """Enregistre le jeton dans le dossier personnel de l'utilisateur."""
+    TOKEN_FILE.parent.mkdir(mode=0o700, exist_ok=True)
+    TOKEN_FILE.write_text(token, encoding="utf-8")
+    TOKEN_FILE.chmod(0o600)
+
+
+def load_token() -> str:
+    """Lit le jeton enregistré.
+
+    Lève AuthenticationError si aucun jeton n'est enregistré (utilisateur non connecté).
+    """
+    try:
+        return TOKEN_FILE.read_text(encoding="utf-8").strip()
+    except FileNotFoundError as error:
+        raise AuthenticationError(
+            "Vous n'êtes pas connecté : utilisez la commande login."
+        ) from error
+
+
+def delete_token() -> None:
+    """Supprime le jeton enregistré (déconnexion). Ne fait rien s'il n'existe pas."""
+    TOKEN_FILE.unlink(missing_ok=True)
