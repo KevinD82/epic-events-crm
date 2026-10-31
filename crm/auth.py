@@ -1,0 +1,66 @@
+"""Création et vérification des jetons JWT (authentification persistante)."""
+
+import os
+from datetime import datetime, timedelta, timezone
+
+import jwt
+from dotenv import load_dotenv
+
+load_dotenv()
+
+ALGORITHM = "HS256"
+DEFAULT_EXPIRATION_HOURS = 4
+
+
+class AuthenticationError(Exception):
+    """Levée quand l'utilisateur n'est pas, ou plus, authentifié."""
+
+
+def _get_secret_key() -> str:
+    """Retourne la clé de signature lue dans le .env, ou lève une erreur claire."""
+    secret = os.getenv("JWT_SECRET_KEY")
+    if not secret:
+        raise RuntimeError(
+            "Variable d'environnement manquante : JWT_SECRET_KEY (voir .env.example)"
+        )
+    return secret
+
+
+def _get_expiration() -> timedelta:
+    """Retourne la durée de validité d'un jeton."""
+    hours = float(os.getenv("JWT_EXPIRATION_HOURS", DEFAULT_EXPIRATION_HOURS))
+    return timedelta(hours=hours)
+
+
+def create_access_token(employee_id: int) -> str:
+    """Fabrique un jeton signé qui identifie l'employé jusqu'à son expiration."""
+    now = datetime.now(timezone.utc)
+    payload = {
+        "sub": str(employee_id),
+        "iat": now,
+        "exp": now + _get_expiration(),
+    }
+    return jwt.encode(payload, _get_secret_key(), algorithm=ALGORITHM)
+
+
+def decode_access_token(token: str) -> int:
+    """Vérifie un jeton et retourne l'identifiant de l'employé.
+
+    Lève AuthenticationError si le jeton est expiré, falsifié ou mal formé.
+    """
+    try:
+        payload = jwt.decode(
+            token,
+            _get_secret_key(),
+            algorithms=[ALGORITHM],
+            options={"require": ["exp", "sub"]},
+        )
+    except jwt.ExpiredSignatureError as error:
+        raise AuthenticationError(
+            "Session expirée : reconnectez-vous avec la commande login."
+        ) from error
+    except jwt.InvalidTokenError as error:
+        raise AuthenticationError(
+            "Jeton invalide : reconnectez-vous avec la commande login."
+        ) from error
+    return int(payload["sub"])
