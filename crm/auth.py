@@ -13,7 +13,7 @@ from crm.models import Employee
 load_dotenv()
 
 ALGORITHM = "HS256"
-DEFAULT_EXPIRATION_HOURS = 4
+DEFAULT_EXPIRATION_MINUTES = 5
 TOKEN_FILE = Path.home() / ".epicevents" / "token"
 
 
@@ -32,9 +32,9 @@ def _get_secret_key() -> str:
 
 
 def _get_expiration() -> timedelta:
-    """Retourne la durée de validité d'un jeton."""
-    hours = float(os.getenv("JWT_EXPIRATION_HOURS", DEFAULT_EXPIRATION_HOURS))
-    return timedelta(hours=hours)
+    """Retourne le délai d'inactivité au-delà duquel le jeton expire."""
+    minutes = os.getenv("JWT_EXPIRATION_MINUTES", DEFAULT_EXPIRATION_MINUTES)
+    return timedelta(minutes=float(minutes))
 
 
 def create_access_token(employee_id: int) -> str:
