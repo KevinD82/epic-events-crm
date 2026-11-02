@@ -15,6 +15,7 @@ from crm.auth import (
     save_token,
 )
 from crm.database import SessionLocal
+from crm.permissions import PermissionDeniedError
 
 
 def login() -> None:
@@ -63,7 +64,7 @@ def main(argv: list[str]) -> int:
     command = COMMANDS[argv[1]]
     try:
         command()
-    except AuthenticationError as error:
+    except (AuthenticationError, PermissionDeniedError) as error:
         print(f"Erreur : {error}")
         return 1
     return 0
