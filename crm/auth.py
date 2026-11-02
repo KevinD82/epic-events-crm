@@ -6,15 +6,19 @@ from pathlib import Path
 
 import jwt
 from dotenv import load_dotenv
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from crm.models import Employee
+from crm.security import hash_password, verify_password
 
 load_dotenv()
 
 ALGORITHM = "HS256"
 DEFAULT_EXPIRATION_MINUTES = 5
 TOKEN_FILE = Path.home() / ".epicevents" / "token"
+INVALID_CREDENTIALS = "Email ou mot de passe incorrect."
+_DUMMY_PASSWORD_HASH = hash_password("mot-de-passe-factice-pour-egaliser-le-temps")
 
 
 class AuthenticationError(Exception):
@@ -109,4 +113,20 @@ def get_current_employee(session: Session) -> Employee:
         raise AuthenticationError(
             "Vous n'êtes pas connecté : utilisez la commande login."
         )
+    return employee
+
+
+def authenticate(session: Session, email: str, password: str) -> Employee:
+    """Vérifie les identifiants et retourne l'employé correspondant.
+
+    Lève AuthenticationError si l'email est inconnu ou le mot de passe faux,
+    avec le même message et un temps de réponse comparable dans les deux cas.
+    """
+    email = email.strip().lower()
+    employee = session.scalar(select(Employee).where(Employee.email == email))
+    if employee is None:
+        verify_password(_DUMMY_PASSWORD_HASH, password)
+        raise AuthenticationError(INVALID_CREDENTIALS)
+    if not verify_password(employee.password_hash, password):
+        raise AuthenticationError(INVALID_CREDENTIALS)
     return employee
