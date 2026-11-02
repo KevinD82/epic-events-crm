@@ -1,0 +1,64 @@
+"""Tests unitaires des validateurs de saisie (crm/validators.py)."""
+
+import pytest
+
+from crm.validators import (
+    validate_email,
+    validate_password,
+    validate_required_text,
+)
+
+
+def test_validate_email_cleans_spaces_and_case():
+    assert validate_email("  Kevin@EpicEvents.FR ") == "kevin@epicevents.fr"
+
+
+@pytest.mark.parametrize(
+    "email",
+    ["kevin", "kevin@epicevents", "kevin @epicevents.fr", "kevin@@epicevents.fr", ""],
+)
+def test_validate_email_rejects_invalid_format(email):
+    with pytest.raises(ValueError, match="invalide"):
+        validate_email(email)
+
+
+def test_validate_email_rejects_too_long():
+    email = "a" * 250 + "@epicevents.fr"
+    with pytest.raises(ValueError, match="255"):
+        validate_email(email)
+
+
+def test_validate_password_accepts_valid_password():
+    assert validate_password("EpicEvents2026!") == "EpicEvents2026!"
+
+
+@pytest.mark.parametrize(
+    "password, message",
+    [
+        ("Court1!", "au moins 12"),
+        ("A1!" + "a" * 126, "dépasser 128"),
+        (" EpicEvents2026!", "espace"),
+        ("EPICEVENTS2026!", "minuscule"),
+        ("epicevents2026!", "majuscule"),
+        ("EpicEventsCrm!", "chiffre"),
+        ("EpicEvents2026", "caractère spécial"),
+    ],
+)
+def test_validate_password_rejects_weak_password(password, message):
+    with pytest.raises(ValueError, match=message):
+        validate_password(password)
+
+
+def test_validate_required_text_strips_spaces():
+    result = validate_required_text("  Kevin Casey ", "nom complet", 100)
+    assert result == "Kevin Casey"
+
+
+def test_validate_required_text_rejects_empty():
+    with pytest.raises(ValueError, match="obligatoire"):
+        validate_required_text("   ", "nom complet", 100)
+
+
+def test_validate_required_text_rejects_too_long():
+    with pytest.raises(ValueError, match="100"):
+        validate_required_text("a" * 101, "nom complet", 100)

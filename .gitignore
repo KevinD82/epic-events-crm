@@ -11,3 +11,6 @@ __pycache__/
 # Couverture de tests
 .coverage
 htmlcov/
+
+# Cache de pytest
+.pytest_cache/
