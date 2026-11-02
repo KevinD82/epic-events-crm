@@ -130,3 +130,14 @@ def authenticate(session: Session, email: str, password: str) -> Employee:
     if not verify_password(employee.password_hash, password):
         raise AuthenticationError(INVALID_CREDENTIALS)
     return employee
+
+
+def require_authentication(session: Session) -> Employee:
+    """Retourne l'employé connecté et renouvelle son jeton (expiration glissante).
+
+    À appeler au début de chaque commande protégée : chaque action réussie
+    repousse la déconnexion automatique de JWT_EXPIRATION_MINUTES.
+    """
+    employee = get_current_employee(session)
+    save_token(create_access_token(employee.id))
+    return employee
