@@ -6,6 +6,7 @@ Usage : python epicevents.py <commande>
 import sys
 from getpass import getpass
 
+from crm import services
 from crm.auth import (
     AuthenticationError,
     authenticate,
@@ -16,6 +17,8 @@ from crm.auth import (
 )
 from crm.database import SessionLocal
 from crm.permissions import PermissionDeniedError
+
+DATE_FORMAT = "%d/%m/%Y %H:%M"
 
 
 def login() -> None:
@@ -43,10 +46,58 @@ def whoami() -> None:
         print(f"{employee.full_name} ({employee.email}), département {department}.")
 
 
+def clients() -> None:
+    """Affiche tous les clients."""
+    with SessionLocal() as session:
+        employee = require_authentication(session)
+        all_clients = services.list_clients(session, employee)
+        if not all_clients:
+            print("Aucun client.")
+        for client in all_clients:
+            sales = client.sales_contact.full_name
+            print(f"{client.full_name} | {client.company_name} | {client.email}")
+            print(f"    {client.phone} | commercial : {sales}")
+
+
+def contracts() -> None:
+    """Affiche tous les contrats."""
+    with SessionLocal() as session:
+        employee = require_authentication(session)
+        all_contracts = services.list_contracts(session, employee)
+        if not all_contracts:
+            print("Aucun contrat.")
+        for contract in all_contracts:
+            status = "signé" if contract.is_signed else "non signé"
+            total, remaining = contract.total_amount, contract.remaining_amount
+            sales = contract.sales_contact.full_name
+            print(f"Contrat n°{contract.id} | {contract.client.full_name} | {status}")
+            print(f"    total {total} €, reste dû {remaining} € | commercial : {sales}")
+
+
+def events() -> None:
+    """Affiche tous les événements."""
+    with SessionLocal() as session:
+        employee = require_authentication(session)
+        all_events = services.list_events(session, employee)
+        if not all_events:
+            print("Aucun événement.")
+        for event in all_events:
+            start = event.start_date.astimezone().strftime(DATE_FORMAT)
+            end = event.end_date.astimezone().strftime(DATE_FORMAT)
+            support = event.support_contact
+            support_name = support.full_name if support else "non assigné"
+            print(f"{event.name} | client : {event.client.full_name}")
+            print(f"    du {start} au {end} | {event.location}")
+            print(f"    {event.attendees} participants | support : {support_name}")
+
+
 COMMANDS = {
     "login": login,
     "logout": logout,
     "whoami": whoami,
+    "clients": clients,
+    "contracts": contracts,
+    "events": events,
 }
 
 
