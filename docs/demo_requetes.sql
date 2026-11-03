@@ -17,3 +17,8 @@ SELECT e.id,
        e.password_hash
 FROM employee AS e
 JOIN department AS d ON d.id = e.department_id;
+
+-- 3. Même mot de passe, hashs différents : effet du sel.
+SELECT employee_number, full_name, password_hash
+FROM employee
+ORDER BY employee_number;
