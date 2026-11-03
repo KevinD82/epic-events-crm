@@ -5,7 +5,6 @@ from datetime import datetime, timedelta, timezone
 import jwt
 import pytest
 
-from crm import auth
 from crm.auth import (
     AuthenticationError,
     create_access_token,
@@ -23,14 +22,6 @@ def jwt_settings(monkeypatch):
     """Utilise une clé et une durée de test, indépendantes du fichier .env."""
     monkeypatch.setenv("JWT_SECRET_KEY", TEST_SECRET)
     monkeypatch.setenv("JWT_EXPIRATION_MINUTES", "5")
-
-
-@pytest.fixture
-def token_file(tmp_path, monkeypatch):
-    """Redirige le fichier de jeton vers un dossier temporaire."""
-    path = tmp_path / ".epicevents" / "token"
-    monkeypatch.setattr(auth, "TOKEN_FILE", path)
-    return path
 
 
 def _in_five_minutes():
