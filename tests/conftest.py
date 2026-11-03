@@ -6,9 +6,13 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
+from crm import auth
 from crm.database import Base, get_database_url
-from crm.models import Department
+from crm.models import Department, Employee
 from crm.permissions import MANAGEMENT, SALES, SUPPORT
+from crm.security import hash_password
+
+TEST_PASSWORD = "EpicEvents2026!"
 
 
 @pytest.fixture(scope="session")
@@ -44,3 +48,30 @@ def departments(db_session):
     db_session.add_all(created.values())
     db_session.flush()
     return created
+
+
+@pytest.fixture
+def make_employee(db_session, departments):
+    """Fabrique d'employés enregistrés dans la base de test."""
+
+    def _make(department_name, employee_number):
+        employee = Employee(
+            employee_number=employee_number,
+            full_name=f"Employé {employee_number}",
+            email=f"{employee_number.lower()}@epicevents.fr",
+            password_hash=hash_password(TEST_PASSWORD),
+            department=departments[department_name],
+        )
+        db_session.add(employee)
+        db_session.flush()
+        return employee
+
+    return _make
+
+
+@pytest.fixture
+def token_file(tmp_path, monkeypatch):
+    """Redirige le fichier de jeton vers un dossier temporaire."""
+    path = tmp_path / ".epicevents" / "token"
+    monkeypatch.setattr(auth, "TOKEN_FILE", path)
+    return path
