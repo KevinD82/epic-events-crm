@@ -1,0 +1,45 @@
+"""Tests d'intégration des services de lecture (crm/services.py + base de test)."""
+
+from decimal import Decimal
+
+import pytest
+
+from crm.models import Client, Contract, Department, Employee
+from crm.permissions import PermissionDeniedError
+from crm.services import list_clients, list_contracts, list_events
+
+SERVICES = [list_clients, list_contracts, list_events]
+
+
+@pytest.mark.parametrize("service", SERVICES)
+@pytest.mark.parametrize("department", ["gestion", "commercial", "support"])
+def test_every_department_can_read(db_session, make_employee, department, service):
+    employee = make_employee(department, "E001")
+    assert service(db_session, employee) == []
+
+
+@pytest.mark.parametrize("service", SERVICES)
+def test_department_without_read_permission_is_refused(db_session, service):
+    intern = Employee(department=Department(name="stagiaire"))
+    with pytest.raises(PermissionDeniedError):
+        service(db_session, intern)
+
+
+def test_list_contracts_returns_the_stored_contracts(db_session, make_employee):
+    sales = make_employee("commercial", "C001")
+    client = Client(
+        full_name="Kevin Casey",
+        email="kevin@startup.io",
+        phone="+678 123 456 78",
+        company_name="Cool Startup LLC",
+        sales_contact=sales,
+    )
+    contract = Contract(
+        client=client,
+        total_amount=Decimal("1000.00"),
+        remaining_amount=Decimal("1000.00"),
+        is_signed=False,
+    )
+    db_session.add_all([client, contract])
+    db_session.flush()
+    assert list_contracts(db_session, sales) == [contract]
