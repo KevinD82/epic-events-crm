@@ -1,5 +1,7 @@
 """Logique métier : vérifie les droits avant d'accéder aux données (couche Service)."""
 
+from typing import Optional
+
 from sqlalchemy.orm import Session
 
 from crm import repositories
@@ -34,6 +36,28 @@ def list_events(session: Session, employee: Employee) -> list[Event]:
     return repositories.get_all_events(session)
 
 
+def check_employee_number_available(
+    session: Session, value: str, exclude_id: Optional[int] = None
+) -> str:
+    """Valide un numéro d'employé et vérifie qu'aucun autre collaborateur ne l'utilise."""
+    employee_number = validate_employee_number(value)
+    existing = repositories.get_employee_by_number(session, employee_number)
+    if existing is not None and existing.id != exclude_id:
+        raise ValidationError("Ce numéro d'employé est déjà utilisé.")
+    return employee_number
+
+
+def check_employee_email_available(
+    session: Session, value: str, exclude_id: Optional[int] = None
+) -> str:
+    """Valide un email et vérifie qu'aucun autre collaborateur ne l'utilise."""
+    email = validate_email(value)
+    existing = repositories.get_employee_by_email(session, email)
+    if existing is not None and existing.id != exclude_id:
+        raise ValidationError("Cet email est déjà utilisé par un autre collaborateur.")
+    return email
+
+
 def create_employee(
     session: Session,
     current_employee: Employee,
@@ -51,14 +75,12 @@ def create_employee(
     """
     require_permission(current_employee, "create_employee")
 
-    employee_number = validate_employee_number(employee_number)
+    employee_number = check_employee_number_available(session, employee_number)
     full_name = validate_full_name(full_name)
-    email = validate_email(email)
+    email = check_employee_email_available(session, email)
     department_name = validate_choice(department_name, "département", ALL_DEPARTMENTS)
     validate_password(password)
 
-    if repositories.find_employee_by_email_or_number(session, email, employee_number):
-        raise ValidationError("Un collaborateur existe déjà avec cet email ou ce numéro.")
     department = repositories.get_department_by_name(session, department_name)
     if department is None:
         raise ValidationError(f"Département « {department_name} » introuvable.")

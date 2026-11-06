@@ -6,7 +6,11 @@ from sqlalchemy import func, select
 from crm.models import Employee
 from crm.permissions import PermissionDeniedError
 from crm.security import verify_password
-from crm.services import create_employee
+from crm.services import (
+    check_employee_email_available,
+    check_employee_number_available,
+    create_employee,
+)
 from crm.validators import ValidationError
 from tests.conftest import TEST_PASSWORD
 
@@ -41,15 +45,20 @@ def test_other_departments_cannot_create_employee(db_session, make_employee, dep
 
 
 @pytest.mark.parametrize(
-    "field, value",
-    [("email", "nouveau.commercial@epicevents.fr"), ("employee_number", "C010")],
+    "field, value, message",
+    [
+        ("email", "nouveau.commercial@epicevents.fr", "email est déjà utilisé"),
+        ("employee_number", "C010", "numéro d'employé est déjà utilisé"),
+    ],
 )
-def test_duplicate_email_or_number_is_refused(db_session, make_employee, field, value):
+def test_duplicate_email_or_number_is_refused(
+    db_session, make_employee, field, value, message
+):
     manager = make_employee("gestion", "G001")
     create_employee(db_session, manager, **NEW_EMPLOYEE)
     duplicate = {**NEW_EMPLOYEE, "email": "autre@epicevents.fr", "employee_number": "C011"}
     duplicate[field] = value
-    with pytest.raises(ValidationError, match="existe déjà"):
+    with pytest.raises(ValidationError, match=message):
         create_employee(db_session, manager, **duplicate)
 
 
@@ -78,3 +87,29 @@ def test_department_missing_from_database_is_refused(
     data = {**NEW_EMPLOYEE, "department_name": "support"}
     with pytest.raises(ValidationError, match="introuvable"):
         create_employee(db_session, manager, **data)
+
+
+@pytest.mark.parametrize(
+    "check, value",
+    [
+        (check_employee_email_available, "S001@EpicEvents.fr"),
+        (check_employee_number_available, "S001"),
+    ],
+)
+def test_own_value_is_not_a_duplicate(db_session, make_employee, check, value):
+    employee = make_employee("support", "S001")
+    check(db_session, value, exclude_id=employee.id)
+
+
+@pytest.mark.parametrize(
+    "check, value",
+    [
+        (check_employee_email_available, "s001@epicevents.fr"),
+        (check_employee_number_available, "S001"),
+    ],
+)
+def test_value_of_another_employee_is_refused(db_session, make_employee, check, value):
+    make_employee("support", "S001")
+    other = make_employee("support", "S002")
+    with pytest.raises(ValidationError, match="déjà utilisé"):
+        check(db_session, value, exclude_id=other.id)

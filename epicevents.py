@@ -18,11 +18,10 @@ from crm.auth import (
 from crm.database import SessionLocal
 from crm.permissions import ALL_DEPARTMENTS, PermissionDeniedError, require_permission
 from crm.prompts import prompt_field, prompt_password
+from crm.validators import ValidationError, validate_choice, validate_full_name
 from crm.validators import (
     ValidationError,
     validate_choice,
-    validate_email,
-    validate_employee_number,
     validate_full_name,
 )
 
@@ -106,9 +105,15 @@ def create_employee() -> None:
         require_permission(current_employee, "create_employee")
         choices = ", ".join(sorted(ALL_DEPARTMENTS))
 
-        employee_number = prompt_field("Numéro d'employé", validate_employee_number)
+        employee_number = prompt_field(
+            "Numéro d'employé",
+            lambda value: services.check_employee_number_available(session, value),
+        )
         full_name = prompt_field("Nom complet", validate_full_name)
-        email = prompt_field("Email", validate_email)
+        email = prompt_field(
+            "Email",
+            lambda value: services.check_employee_email_available(session, value),
+        )
         department_name = prompt_field(
             f"Département ({choices})",
             lambda value: validate_choice(value, "département", ALL_DEPARTMENTS),

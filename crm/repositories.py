@@ -2,7 +2,7 @@
 
 from typing import Optional
 
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from crm.database import Base
@@ -47,13 +47,14 @@ def get_department_by_name(session: Session, name: str) -> Optional[Department]:
     return session.scalar(select(Department).where(Department.name == name))
 
 
-def find_employee_by_email_or_number(
-    session: Session, email: str, employee_number: str
-) -> Optional[Employee]:
-    """Retourne un employé ayant cet email ou ce numéro, ou None s'il n'y en a pas."""
-    query = select(Employee).where(
-        or_(Employee.email == email, Employee.employee_number == employee_number)
-    )
+def get_employee_by_email(session: Session, email: str) -> Optional[Employee]:
+    """Retourne l'employé ayant cet email, ou None s'il n'y en a pas."""
+    return session.scalar(select(Employee).where(Employee.email == email))
+
+
+def get_employee_by_number(session: Session, employee_number: str) -> Optional[Employee]:
+    """Retourne l'employé ayant ce numéro, ou None s'il n'y en a pas."""
+    query = select(Employee).where(Employee.employee_number == employee_number)
     return session.scalar(query)
 
 
