@@ -1,0 +1,80 @@
+"""Tests d'intégration de la création de collaborateurs (crm/services.py)."""
+
+import pytest
+from sqlalchemy import func, select
+
+from crm.models import Employee
+from crm.permissions import PermissionDeniedError
+from crm.security import verify_password
+from crm.services import create_employee
+from crm.validators import ValidationError
+from tests.conftest import TEST_PASSWORD
+
+NEW_EMPLOYEE = {
+    "employee_number": "C010",
+    "full_name": "Nouveau Commercial",
+    "email": "Nouveau.Commercial@EpicEvents.fr",
+    "department_name": "Commercial",
+    "password": TEST_PASSWORD,
+}
+
+
+def _count_employees(session):
+    return session.scalar(select(func.count()).select_from(Employee))
+
+
+def test_management_can_create_employee(db_session, make_employee):
+    manager = make_employee("gestion", "G001")
+    employee = create_employee(db_session, manager, **NEW_EMPLOYEE)
+    assert employee.id is not None
+    assert employee.email == "nouveau.commercial@epicevents.fr"
+    assert employee.department.name == "commercial"
+    assert verify_password(employee.password_hash, TEST_PASSWORD) is True
+
+
+@pytest.mark.parametrize("department", ["commercial", "support"])
+def test_other_departments_cannot_create_employee(db_session, make_employee, department):
+    employee = make_employee(department, "E001")
+    with pytest.raises(PermissionDeniedError):
+        create_employee(db_session, employee, **NEW_EMPLOYEE)
+    assert _count_employees(db_session) == 1
+
+
+@pytest.mark.parametrize(
+    "field, value",
+    [("email", "nouveau.commercial@epicevents.fr"), ("employee_number", "C010")],
+)
+def test_duplicate_email_or_number_is_refused(db_session, make_employee, field, value):
+    manager = make_employee("gestion", "G001")
+    create_employee(db_session, manager, **NEW_EMPLOYEE)
+    duplicate = {**NEW_EMPLOYEE, "email": "autre@epicevents.fr", "employee_number": "C011"}
+    duplicate[field] = value
+    with pytest.raises(ValidationError, match="existe déjà"):
+        create_employee(db_session, manager, **duplicate)
+
+
+@pytest.mark.parametrize(
+    "field, value, message",
+    [
+        ("email", "pas-un-email", "invalide"),
+        ("full_name", "   ", "obligatoire"),
+        ("department_name", "stagiaire", "doit valoir"),
+        ("password", "court", "au moins 12"),
+    ],
+)
+def test_invalid_data_is_refused(db_session, make_employee, field, value, message):
+    manager = make_employee("gestion", "G001")
+    with pytest.raises(ValidationError, match=message):
+        create_employee(db_session, manager, **{**NEW_EMPLOYEE, field: value})
+    assert _count_employees(db_session) == 1
+
+
+def test_department_missing_from_database_is_refused(
+    db_session, make_employee, departments
+):
+    manager = make_employee("gestion", "G001")
+    db_session.delete(departments["support"])
+    db_session.flush()
+    data = {**NEW_EMPLOYEE, "department_name": "support"}
+    with pytest.raises(ValidationError, match="introuvable"):
+        create_employee(db_session, manager, **data)

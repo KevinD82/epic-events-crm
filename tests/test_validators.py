@@ -3,6 +3,7 @@
 import pytest
 
 from crm.validators import (
+    validate_choice,
     ValidationError,
     validate_email,
     validate_id,
@@ -74,3 +75,12 @@ def test_validate_id_accepts_positive_integer():
 def test_validate_id_rejects_invalid_values(value):
     with pytest.raises(ValidationError, match="Identifiant invalide"):
         validate_id(value)
+
+
+def test_validate_choice_accepts_allowed_value():
+    assert validate_choice(" Support ", "département", {"gestion", "support"}) == "support"
+
+
+def test_validate_choice_lists_allowed_values():
+    with pytest.raises(ValidationError, match="gestion, support"):
+        validate_choice("stagiaire", "département", {"support", "gestion"})

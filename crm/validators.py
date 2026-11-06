@@ -1,6 +1,7 @@
 """Fonctions de validation des données saisies par les utilisateurs."""
 
 import re
+from collections.abc import Collection
 
 EMAIL_MAX_LENGTH = 255
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -83,3 +84,25 @@ def validate_id(value: str) -> int:
     if identifier <= 0:
         raise ValidationError(f"Identifiant invalide : « {value} ».")
     return identifier
+
+
+def validate_choice(value: str, field_name: str, choices: Collection[str]) -> str:
+    """Vérifie que la valeur fait partie des choix autorisés (sans tenir compte de la casse).
+
+    Retourne la valeur nettoyée. Lève ValidationError si elle n'est pas autorisée.
+    """
+    value = value.strip().lower()
+    if value not in choices:
+        options = ", ".join(sorted(choices))
+        raise ValidationError(f"Le champ « {field_name} » doit valoir : {options}.")
+    return value
+
+
+def validate_employee_number(value: str) -> str:
+    """Vérifie un numéro d'employé (obligatoire, 20 caractères au maximum)."""
+    return validate_required_text(value, "numéro d'employé", 20)
+
+
+def validate_full_name(value: str) -> str:
+    """Vérifie un nom complet (obligatoire, 100 caractères au maximum)."""
+    return validate_required_text(value, "nom complet", 100)
