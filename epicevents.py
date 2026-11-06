@@ -17,6 +17,7 @@ from crm.auth import (
 )
 from crm.database import SessionLocal
 from crm.permissions import PermissionDeniedError
+from crm.validators import ValidationError
 
 DATE_FORMAT = "%d/%m/%Y %H:%M"
 
@@ -92,30 +93,36 @@ def events() -> None:
 
 
 COMMANDS = {
-    "login": login,
-    "logout": logout,
-    "whoami": whoami,
-    "clients": clients,
-    "contracts": contracts,
-    "events": events,
+    "login": (login, ()),
+    "logout": (logout, ()),
+    "whoami": (whoami, ()),
+    "clients": (clients, ()),
+    "contracts": (contracts, ()),
+    "events": (events, ()),
 }
 
 
 def print_usage() -> None:
     """Affiche la façon d'utiliser le programme et la liste des commandes."""
-    print("Usage : python epicevents.py <commande>")
-    print("Commandes disponibles : " + ", ".join(COMMANDS))
+    print("Usage : python epicevents.py <commande> [arguments]")
+    print("Commandes disponibles :")
+    for name, (_, arguments) in COMMANDS.items():
+        print("  " + " ".join([name] + [f"<{argument}>" for argument in arguments]))
 
 
 def main(argv: list[str]) -> int:
     """Lance la commande demandée et retourne le code de sortie du programme."""
-    if len(argv) != 2 or argv[1] not in COMMANDS:
+    if len(argv) < 2 or argv[1] not in COMMANDS:
         print_usage()
         return 2
-    command = COMMANDS[argv[1]]
+    command, arguments = COMMANDS[argv[1]]
+    values = argv[2:]
+    if len(values) != len(arguments):
+        print_usage()
+        return 2
     try:
-        command()
-    except (AuthenticationError, PermissionDeniedError) as error:
+        command(*values)
+    except (AuthenticationError, PermissionDeniedError, ValidationError) as error:
         print(f"Erreur : {error}")
         return 1
     return 0

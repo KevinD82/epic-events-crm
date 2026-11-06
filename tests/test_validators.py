@@ -3,7 +3,9 @@
 import pytest
 
 from crm.validators import (
+    ValidationError,
     validate_email,
+    validate_id,
     validate_password,
     validate_required_text,
 )
@@ -62,3 +64,13 @@ def test_validate_required_text_rejects_empty():
 def test_validate_required_text_rejects_too_long():
     with pytest.raises(ValueError, match="100"):
         validate_required_text("a" * 101, "nom complet", 100)
+
+
+def test_validate_id_accepts_positive_integer():
+    assert validate_id(" 3 ") == 3
+
+
+@pytest.mark.parametrize("value", ["abc", "0", "-2", "", "3.5"])
+def test_validate_id_rejects_invalid_values(value):
+    with pytest.raises(ValidationError, match="Identifiant invalide"):
+        validate_id(value)

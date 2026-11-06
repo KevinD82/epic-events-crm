@@ -9,6 +9,10 @@ PASSWORD_MIN_LENGTH = 12
 PASSWORD_MAX_LENGTH = 128
 
 
+class ValidationError(ValueError):
+    """Levée quand une donnée saisie ne respecte pas les règles de validation."""
+
+
 def validate_email(email: str) -> str:
     """Nettoie et vérifie une adresse email.
 
@@ -17,9 +21,9 @@ def validate_email(email: str) -> str:
     """
     email = email.strip().lower()
     if len(email) > EMAIL_MAX_LENGTH:
-        raise ValueError(f"L'email ne doit pas dépasser {EMAIL_MAX_LENGTH} caractères.")
+        raise ValidationError(f"L'email ne doit pas dépasser {EMAIL_MAX_LENGTH} caractères.")
     if not EMAIL_PATTERN.match(email):
-        raise ValueError("Adresse email invalide.")
+        raise ValidationError("Adresse email invalide.")
     return email
 
 
@@ -31,23 +35,23 @@ def validate_password(password: str) -> str:
     Retourne le mot de passe inchangé. Lève ValueError s'il est refusé.
     """
     if len(password) < PASSWORD_MIN_LENGTH:
-        raise ValueError(
+        raise ValidationError(
             f"Le mot de passe doit contenir au moins {PASSWORD_MIN_LENGTH} caractères."
         )
     if len(password) > PASSWORD_MAX_LENGTH:
-        raise ValueError(
+        raise ValidationError(
             f"Le mot de passe ne doit pas dépasser {PASSWORD_MAX_LENGTH} caractères."
         )
     if password != password.strip():
-        raise ValueError("Le mot de passe ne doit pas commencer ni finir par un espace.")
+        raise ValidationError("Le mot de passe ne doit pas commencer ni finir par un espace.")
     if not any(char.islower() for char in password):
-        raise ValueError("Le mot de passe doit contenir au moins une minuscule.")
+        raise ValidationError("Le mot de passe doit contenir au moins une minuscule.")
     if not any(char.isupper() for char in password):
-        raise ValueError("Le mot de passe doit contenir au moins une majuscule.")
+        raise ValidationError("Le mot de passe doit contenir au moins une majuscule.")
     if not any(char.isdigit() for char in password):
-        raise ValueError("Le mot de passe doit contenir au moins un chiffre.")
+        raise ValidationError("Le mot de passe doit contenir au moins un chiffre.")
     if not any(not char.isalnum() for char in password):
-        raise ValueError("Le mot de passe doit contenir au moins un caractère spécial.")
+        raise ValidationError("Le mot de passe doit contenir au moins un caractère spécial.")
     return password
 
 
@@ -59,9 +63,23 @@ def validate_required_text(value: str, field_name: str, max_length: int) -> str:
     """
     value = value.strip()
     if not value:
-        raise ValueError(f"Le champ « {field_name} » est obligatoire.")
+        raise ValidationError(f"Le champ « {field_name} » est obligatoire.")
     if len(value) > max_length:
-        raise ValueError(
+        raise ValidationError(
             f"Le champ « {field_name} » ne doit pas dépasser {max_length} caractères."
         )
     return value
+
+
+def validate_id(value: str) -> int:
+    """Convertit un identifiant saisi en nombre entier strictement positif.
+
+    Lève ValidationError si la valeur n'est pas un entier supérieur à zéro.
+    """
+    try:
+        identifier = int(value)
+    except ValueError:
+        identifier = 0
+    if identifier <= 0:
+        raise ValidationError(f"Identifiant invalide : « {value} ».")
+    return identifier
