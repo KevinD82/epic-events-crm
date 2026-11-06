@@ -10,10 +10,10 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 
-from create_manager import prompt_password
 from crm.database import SessionLocal
 from crm.models import Client, Contract, Department, Employee, Event
 from crm.permissions import SALES, SUPPORT
+from crm.prompts import prompt_password
 from crm.security import hash_password
 
 PARIS = ZoneInfo("Europe/Paris")

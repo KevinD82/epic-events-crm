@@ -4,42 +4,14 @@ Usage : python create_manager.py
 À lancer une seule fois, par l'administrateur, après init_db.py.
 """
 
-from collections.abc import Callable
-from getpass import getpass
-
 from sqlalchemy import or_, select
 
 from crm.database import SessionLocal
 from crm.models import Department, Employee
+from crm.permissions import MANAGEMENT
+from crm.prompts import prompt_field, prompt_password
 from crm.security import hash_password
-from crm.validators import validate_email, validate_password, validate_required_text
-
-MANAGEMENT_DEPARTMENT = "gestion"
-
-
-def prompt_field(label: str, validator: Callable[[str], str]) -> str:
-    """Demande une saisie visible jusqu'à ce qu'elle soit acceptée par le validateur."""
-    while True:
-        try:
-            return validator(input(f"{label} : "))
-        except ValueError as error:
-            print(f"Erreur : {error}")
-
-
-def prompt_password() -> str:
-    """Demande un mot de passe masqué, deux fois, jusqu'à ce qu'il soit valide."""
-    while True:
-        password = getpass("Mot de passe : ")
-        try:
-            validate_password(password)
-        except ValueError as error:
-            print(f"Erreur : {error}")
-            continue
-        confirmation = getpass("Confirmez le mot de passe : ")
-        if password != confirmation:
-            print("Erreur : les deux mots de passe ne correspondent pas.")
-            continue
-        return password
+from crm.validators import validate_email, validate_required_text
 
 
 def create_manager(employee_number: str, full_name: str, email: str, password: str) -> None:
@@ -50,7 +22,7 @@ def create_manager(employee_number: str, full_name: str, email: str, password: s
     """
     with SessionLocal() as session:
         department = session.scalar(
-            select(Department).where(Department.name == MANAGEMENT_DEPARTMENT)
+            select(Department).where(Department.name == MANAGEMENT)
         )
         if department is None:
             raise ValueError("Département « gestion » introuvable : lancez d'abord init_db.py.")
