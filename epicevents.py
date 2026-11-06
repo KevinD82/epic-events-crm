@@ -16,8 +16,15 @@ from crm.auth import (
     save_token,
 )
 from crm.database import SessionLocal
-from crm.permissions import PermissionDeniedError
-from crm.validators import ValidationError
+from crm.permissions import ALL_DEPARTMENTS, PermissionDeniedError, require_permission
+from crm.prompts import prompt_field, prompt_password
+from crm.validators import (
+    ValidationError,
+    validate_choice,
+    validate_email,
+    validate_employee_number,
+    validate_full_name,
+)
 
 DATE_FORMAT = "%d/%m/%Y %H:%M"
 
@@ -92,6 +99,34 @@ def events() -> None:
             print(f"    {event.attendees} participants | support : {support_name}")
 
 
+def create_employee() -> None:
+    """Crée un collaborateur (réservé à la gestion)."""
+    with SessionLocal() as session:
+        current_employee = require_authentication(session)
+        require_permission(current_employee, "create_employee")
+        choices = ", ".join(sorted(ALL_DEPARTMENTS))
+
+        employee_number = prompt_field("Numéro d'employé", validate_employee_number)
+        full_name = prompt_field("Nom complet", validate_full_name)
+        email = prompt_field("Email", validate_email)
+        department_name = prompt_field(
+            f"Département ({choices})",
+            lambda value: validate_choice(value, "département", ALL_DEPARTMENTS),
+        )
+        password = prompt_password()
+
+        employee = services.create_employee(
+            session,
+            current_employee,
+            employee_number=employee_number,
+            full_name=full_name,
+            email=email,
+            department_name=department_name,
+            password=password,
+        )
+        print(f"Collaborateur {employee.full_name} créé (identifiant {employee.id}).")
+
+
 COMMANDS = {
     "login": (login, ()),
     "logout": (logout, ()),
@@ -99,8 +134,8 @@ COMMANDS = {
     "clients": (clients, ()),
     "contracts": (contracts, ()),
     "events": (events, ()),
+    "create-employee": (create_employee, ()),
 }
-
 
 def print_usage() -> None:
     """Affiche la façon d'utiliser le programme et la liste des commandes."""
