@@ -67,3 +67,9 @@ def add(session: Session, instance: Base) -> None:
 def get_employee_by_id(session: Session, employee_id: int) -> Optional[Employee]:
     """Retourne l'employé ayant cet identifiant, ou None s'il n'existe pas."""
     return session.get(Employee, employee_id)
+
+
+def delete(session: Session, instance: Base) -> None:
+    """Supprime un objet de la base (la suppression est validée par le service)."""
+    session.delete(instance)
+    session.flush()

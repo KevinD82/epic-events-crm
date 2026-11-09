@@ -197,3 +197,36 @@ def update_employee(
     employee.department = new_department
     session.commit()
     return employee
+
+
+def delete_employee(
+    session: Session, current_employee: Employee, employee_id: int
+) -> tuple[int, int]:
+    """Supprime un collaborateur, si l'employé connecté appartient à la gestion.
+
+    Ses clients sont rattachés au collaborateur temporaire, et ses événements
+    redeviennent non assignés. Retourne le nombre de clients réattribués et
+    le nombre d'événements libérés.
+    """
+    require_permission(current_employee, "delete_employee")
+    employee = repositories.get_employee_by_id(session, employee_id)
+    if employee is None:
+        raise NotFoundError("Collaborateur introuvable.")
+    if employee.id == current_employee.id:
+        raise PermissionDeniedError("Vous ne pouvez pas vous supprimer vous-même.")
+    if employee.employee_number == PLACEHOLDER_NUMBER:
+        raise PermissionDeniedError("Le collaborateur temporaire ne peut pas être supprimé.")
+
+    clients = list(employee.clients)
+    if clients:
+        placeholder = ensure_placeholder_employee(session)
+        for client in clients:
+            client.sales_contact = placeholder
+
+    events = list(employee.supported_events)
+    for event in events:
+        event.support_contact = None
+
+    repositories.delete(session, employee)
+    session.commit()
+    return len(clients), len(events)
