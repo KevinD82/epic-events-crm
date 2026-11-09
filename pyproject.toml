@@ -1,0 +1,11 @@
+[tool.ruff]
+target-version = "py39"
+line-length = 88
+
+[tool.ruff.lint]
+# Optional[X] est conservé partout à la place de X | None, pour rester
+# compatible avec Python 3.9 (exigence du cahier des charges) :
+# - UP045 propose la syntaxe X | None, qui n'existe qu'à partir de Python 3.10 ;
+# - FA100 propose « from __future__ import annotations », incompatible avec les
+#   annotations Mapped[...] que SQLAlchemy évalue lui-même en Python 3.9.
+ignore = ["UP045", "FA100"]
