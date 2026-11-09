@@ -6,7 +6,12 @@ from sqlalchemy.orm import Session
 
 from crm import repositories
 from crm.models import Client, Contract, Department, Employee, Event
-from crm.permissions import ALL_DEPARTMENTS, PermissionDeniedError, require_permission
+from crm.permissions import (
+    ALL_DEPARTMENTS,
+    SALES,
+    PermissionDeniedError,
+    require_permission,
+)
 from crm.security import hash_password
 from crm.validators import (
     ValidationError,
@@ -16,6 +21,11 @@ from crm.validators import (
     validate_full_name,
     validate_password,
 )
+
+PLACEHOLDER_NUMBER = "C000"
+PLACEHOLDER_EMAIL = "reattribution@epicevents.fr"
+PLACEHOLDER_NAME = "Clients à réattribuer"
+UNUSABLE_PASSWORD_HASH = "!"
 
 
 class NotFoundError(Exception):
@@ -45,6 +55,8 @@ def check_employee_number_available(
 ) -> str:
     """Valide un numéro d'employé et vérifie qu'aucun autre collaborateur ne l'utilise."""
     employee_number = validate_employee_number(value)
+    if employee_number.upper() == PLACEHOLDER_NUMBER:
+        raise ValidationError("Ce numéro d'employé est réservé.")
     existing = repositories.get_employee_by_number(session, employee_number)
     if existing is not None and existing.id != exclude_id:
         raise ValidationError("Ce numéro d'employé est déjà utilisé.")
@@ -56,6 +68,8 @@ def check_employee_email_available(
 ) -> str:
     """Valide un email et vérifie qu'aucun autre collaborateur ne l'utilise."""
     email = validate_email(value)
+    if email == PLACEHOLDER_EMAIL:
+        raise ValidationError("Cet email est réservé.")
     existing = repositories.get_employee_by_email(session, email)
     if existing is not None and existing.id != exclude_id:
         raise ValidationError("Cet email est déjà utilisé par un autre collaborateur.")
@@ -69,6 +83,25 @@ def _get_department(session: Session, value: str) -> Department:
     if department is None:
         raise ValidationError(f"Département « {department_name} » introuvable.")
     return department
+
+
+def ensure_placeholder_employee(session: Session) -> Employee:
+    """Retourne le collaborateur temporaire, en le créant s'il n'existe pas encore.
+
+    Il reçoit les clients d'un commercial supprimé, en attendant leur réattribution.
+    Son mot de passe est inutilisable : il ne peut jamais se connecter.
+    """
+    placeholder = repositories.get_employee_by_number(session, PLACEHOLDER_NUMBER)
+    if placeholder is None:
+        placeholder = Employee(
+            employee_number=PLACEHOLDER_NUMBER,
+            full_name=PLACEHOLDER_NAME,
+            email=PLACEHOLDER_EMAIL,
+            password_hash=UNUSABLE_PASSWORD_HASH,
+            department=_get_department(session, SALES),
+        )
+        repositories.add(session, placeholder)
+    return placeholder
 
 
 def create_employee(
@@ -118,6 +151,8 @@ def get_employee_to_update(
     employee = repositories.get_employee_by_id(session, employee_id)
     if employee is None:
         raise NotFoundError("Collaborateur introuvable.")
+    if employee.employee_number == PLACEHOLDER_NUMBER:
+        raise PermissionDeniedError("Le collaborateur temporaire ne peut pas être modifié.")
     return employee
 
 
