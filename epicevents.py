@@ -136,6 +136,14 @@ def create_employee() -> None:
         print(f"Collaborateur {employee.full_name} créé (identifiant {employee.id}).")
 
 
+def _print_released(moved_clients: int, freed_events: int) -> None:
+    """Affiche les clients et événements libérés par un changement de rôle."""
+    if moved_clients:
+        print(f"{moved_clients} client(s) rattaché(s) au collaborateur temporaire.")
+    if freed_events:
+        print(f"{freed_events} événement(s) désormais sans support.")
+
+
 def update_employee(employee_id: str) -> None:
     """Modifie un collaborateur (réservé à la gestion)."""
     with SessionLocal() as session:
@@ -172,7 +180,7 @@ def update_employee(employee_id: str) -> None:
                 _validate_department,
             )
 
-        updated = services.update_employee(
+            updated, moved_clients, freed_events = services.update_employee(
             session,
             current_employee,
             identifier,
@@ -182,6 +190,7 @@ def update_employee(employee_id: str) -> None:
             department_name=department_name,
         )
         print(f"Collaborateur {updated.full_name} modifié.")
+        _print_released(moved_clients, freed_events)
 
 
 COMMANDS = {

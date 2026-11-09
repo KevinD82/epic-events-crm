@@ -1,4 +1,4 @@
-"""Tests d'intégration de la suppression des collaborateurs (crm/services.py)."""
+"""Tests d'intégration de la suppression et du changement de rôle des collaborateurs."""
 
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -13,6 +13,7 @@ from crm.services import (
     NotFoundError,
     delete_employee,
     ensure_placeholder_employee,
+    update_employee,
 )
 
 
@@ -120,3 +121,38 @@ def test_other_departments_cannot_delete(db_session, make_employee, department):
     target = make_employee("support", "S001")
     with pytest.raises(PermissionDeniedError):
         delete_employee(db_session, employee, target.id)
+
+
+# --- Changement de rôle ---
+
+
+def test_sales_leaving_sales_moves_clients_to_placeholder(db_session, make_employee):
+    manager = make_employee("gestion", "G001")
+    sales = make_employee("commercial", "C001")
+    client = _add_client(db_session, sales, "client@test.fr")
+    _, moved, freed = update_employee(
+        db_session, manager, sales.id, department_name="support"
+    )
+    assert (moved, freed) == (1, 0)
+    assert client.sales_contact.employee_number == PLACEHOLDER_NUMBER
+
+
+def test_support_leaving_support_unassigns_events(db_session, make_employee):
+    manager = make_employee("gestion", "G001")
+    sales = make_employee("commercial", "C001")
+    support = make_employee("support", "S001")
+    event = _add_event(db_session, _add_client(db_session, sales, "c@test.fr"), support)
+    _, moved, freed = update_employee(
+        db_session, manager, support.id, department_name="gestion"
+    )
+    assert (moved, freed) == (0, 1)
+    assert event.support_contact is None
+
+
+def test_other_changes_keep_clients(db_session, make_employee):
+    manager = make_employee("gestion", "G001")
+    sales = make_employee("commercial", "C001")
+    client = _add_client(db_session, sales, "client@test.fr")
+    _, moved, freed = update_employee(db_session, manager, sales.id, full_name="Bill")
+    assert (moved, freed) == (0, 0)
+    assert client.sales_contact is sales

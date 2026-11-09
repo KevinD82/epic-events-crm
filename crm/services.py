@@ -9,6 +9,7 @@ from crm.models import Client, Contract, Department, Employee, Event
 from crm.permissions import (
     ALL_DEPARTMENTS,
     SALES,
+    SUPPORT,
     PermissionDeniedError,
     require_permission,
 )
@@ -104,6 +105,27 @@ def ensure_placeholder_employee(session: Session) -> Employee:
     return placeholder
 
 
+def _release_assignments(
+    session: Session, employee: Employee, *, clients: bool, events: bool
+) -> tuple[int, int]:
+    """Libère les clients et/ou les événements d'un collaborateur qui quitte son rôle.
+
+    Les clients sont rattachés au collaborateur temporaire, les événements
+    redeviennent non assignés. Retourne le nombre de clients et d'événements libérés.
+    """
+    released_clients = list(employee.clients) if clients else []
+    if released_clients:
+        placeholder = ensure_placeholder_employee(session)
+        for client in released_clients:
+            client.sales_contact = placeholder
+
+    released_events = list(employee.supported_events) if events else []
+    for event in released_events:
+        event.support_contact = None
+
+    return len(released_clients), len(released_events)
+
+
 def create_employee(
     session: Session,
     current_employee: Employee,
@@ -165,11 +187,13 @@ def update_employee(
     full_name: Optional[str] = None,
     email: Optional[str] = None,
     department_name: Optional[str] = None,
-) -> Employee:
+) -> tuple[Employee, int, int]:
     """Modifie les champs fournis d'un collaborateur ; None conserve la valeur actuelle.
 
     Toutes les valeurs sont validées avant la moindre modification (tout ou rien).
-    Un gestionnaire ne peut pas changer son propre département.
+    Un gestionnaire ne peut pas changer son propre département. Un collaborateur
+    qui quitte le commercial ou le support libère ses clients ou ses événements.
+    Retourne le collaborateur, puis le nombre de clients et d'événements libérés.
     """
     employee = get_employee_to_update(session, current_employee, employee_id)
 
@@ -191,12 +215,20 @@ def update_employee(
     if employee.id == current_employee.id and new_department is not employee.department:
         raise PermissionDeniedError("Vous ne pouvez pas modifier votre propre département.")
 
+    old_name = employee.department.name
+    moved_clients, freed_events = _release_assignments(
+        session,
+        employee,
+        clients=old_name == SALES and new_department.name != SALES,
+        events=old_name == SUPPORT and new_department.name != SUPPORT,
+    )
+
     employee.employee_number = new_number
     employee.full_name = new_name
     employee.email = new_email
     employee.department = new_department
     session.commit()
-    return employee
+    return employee, moved_clients, freed_events
 
 
 def delete_employee(
@@ -217,16 +249,7 @@ def delete_employee(
     if employee.employee_number == PLACEHOLDER_NUMBER:
         raise PermissionDeniedError("Le collaborateur temporaire ne peut pas être supprimé.")
 
-    clients = list(employee.clients)
-    if clients:
-        placeholder = ensure_placeholder_employee(session)
-        for client in clients:
-            client.sales_contact = placeholder
-
-    events = list(employee.supported_events)
-    for event in events:
-        event.support_contact = None
-
+    released = _release_assignments(session, employee, clients=True, events=True)
     repositories.delete(session, employee)
     session.commit()
-    return len(clients), len(events)
+    return released

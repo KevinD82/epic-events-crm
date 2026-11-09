@@ -129,7 +129,7 @@ def test_value_of_another_employee_is_refused(db_session, make_employee, check, 
 def test_management_can_update_another_employee(db_session, make_employee):
     manager = make_employee("gestion", "G001")
     target = make_employee("support", "S001")
-    updated = update_employee(
+    updated, _, _ = update_employee(
         db_session,
         manager,
         target.id,
