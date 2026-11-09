@@ -231,14 +231,14 @@ def update_employee(
     return employee, moved_clients, freed_events
 
 
-def delete_employee(
+def get_employee_to_delete(
     session: Session, current_employee: Employee, employee_id: int
-) -> tuple[int, int]:
-    """Supprime un collaborateur, si l'employé connecté appartient à la gestion.
+) -> Employee:
+    """Retourne le collaborateur à supprimer, si l'employé connecté en a le droit.
 
-    Ses clients sont rattachés au collaborateur temporaire, et ses événements
-    redeviennent non assignés. Retourne le nombre de clients réattribués et
-    le nombre d'événements libérés.
+    Lève PermissionDeniedError si l'action est interdite (y compris se supprimer
+    soi-même ou supprimer le collaborateur temporaire), et NotFoundError si le
+    collaborateur n'existe pas.
     """
     require_permission(current_employee, "delete_employee")
     employee = repositories.get_employee_by_id(session, employee_id)
@@ -248,7 +248,19 @@ def delete_employee(
         raise PermissionDeniedError("Vous ne pouvez pas vous supprimer vous-même.")
     if employee.employee_number == PLACEHOLDER_NUMBER:
         raise PermissionDeniedError("Le collaborateur temporaire ne peut pas être supprimé.")
+    return employee
 
+
+def delete_employee(
+    session: Session, current_employee: Employee, employee_id: int
+) -> tuple[int, int]:
+    """Supprime un collaborateur, si l'employé connecté appartient à la gestion.
+
+    Ses clients sont rattachés au collaborateur temporaire, et ses événements
+    redeviennent non assignés. Retourne le nombre de clients réattribués et
+    le nombre d'événements libérés.
+    """
+    employee = get_employee_to_delete(session, current_employee, employee_id)
     released = _release_assignments(session, employee, clients=True, events=True)
     repositories.delete(session, employee)
     session.commit()

@@ -34,6 +34,11 @@ def _validate_department(value: str) -> str:
     return validate_choice(value, "département", ALL_DEPARTMENTS)
 
 
+def _validate_yes_no(value: str) -> str:
+    """Valide une réponse oui/non saisie au clavier."""
+    return validate_choice(value, "réponse", ("oui", "non"))
+
+
 def login() -> None:
     """Demande les identifiants et connecte l'utilisateur."""
     email = input("Email : ")
@@ -193,6 +198,26 @@ def update_employee(employee_id: str) -> None:
         _print_released(moved_clients, freed_events)
 
 
+def delete_employee(employee_id: str) -> None:
+    """Supprime un collaborateur (réservé à la gestion), après confirmation."""
+    with SessionLocal() as session:
+        current_employee = require_authentication(session)
+        identifier = validate_id(employee_id)
+        employee = services.get_employee_to_delete(session, current_employee, identifier)
+        name = employee.full_name
+        print(f"Suppression de {name} ({employee.department.name}).")
+
+        answer = prompt_field("Confirmer la suppression ? (oui/non)", _validate_yes_no)
+        if answer == "non":
+            print("Suppression annulée.")
+            return
+
+        moved_clients, freed_events = services.delete_employee(
+            session, current_employee, identifier
+        )
+        print(f"Collaborateur {name} supprimé.")
+        _print_released(moved_clients, freed_events)
+
 COMMANDS = {
     "login": (login, ()),
     "logout": (logout, ()),
@@ -202,6 +227,7 @@ COMMANDS = {
     "events": (events, ()),
     "create-employee": (create_employee, ()),
     "update-employee": (update_employee, ("id",)),
+    "delete-employee": (delete_employee, ("id",)),
 }
 
 EXPECTED_ERRORS = (
