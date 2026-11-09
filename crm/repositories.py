@@ -62,3 +62,8 @@ def add(session: Session, instance: Base) -> None:
     """Ajoute un objet à la session et l'envoie en base pour obtenir son identifiant."""
     session.add(instance)
     session.flush()
+
+
+def get_employee_by_id(session: Session, employee_id: int) -> Optional[Employee]:
+    """Retourne l'employé ayant cet identifiant, ou None s'il n'existe pas."""
+    return session.get(Employee, employee_id)

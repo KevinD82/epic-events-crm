@@ -5,8 +5,8 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from crm import repositories
-from crm.models import Client, Contract, Employee, Event
-from crm.permissions import ALL_DEPARTMENTS, require_permission
+from crm.models import Client, Contract, Department, Employee, Event
+from crm.permissions import ALL_DEPARTMENTS, PermissionDeniedError, require_permission
 from crm.security import hash_password
 from crm.validators import (
     ValidationError,
@@ -16,6 +16,10 @@ from crm.validators import (
     validate_full_name,
     validate_password,
 )
+
+
+class NotFoundError(Exception):
+    """Levée quand l'objet demandé n'existe pas en base."""
 
 
 def list_clients(session: Session, employee: Employee) -> list[Client]:
@@ -58,6 +62,15 @@ def check_employee_email_available(
     return email
 
 
+def _get_department(session: Session, value: str) -> Department:
+    """Valide un nom de département et retourne le département correspondant en base."""
+    department_name = validate_choice(value, "département", ALL_DEPARTMENTS)
+    department = repositories.get_department_by_name(session, department_name)
+    if department is None:
+        raise ValidationError(f"Département « {department_name} » introuvable.")
+    return department
+
+
 def create_employee(
     session: Session,
     current_employee: Employee,
@@ -78,12 +91,8 @@ def create_employee(
     employee_number = check_employee_number_available(session, employee_number)
     full_name = validate_full_name(full_name)
     email = check_employee_email_available(session, email)
-    department_name = validate_choice(department_name, "département", ALL_DEPARTMENTS)
+    department = _get_department(session, department_name)
     validate_password(password)
-
-    department = repositories.get_department_by_name(session, department_name)
-    if department is None:
-        raise ValidationError(f"Département « {department_name} » introuvable.")
 
     employee = Employee(
         employee_number=employee_number,
@@ -93,5 +102,63 @@ def create_employee(
         department=department,
     )
     repositories.add(session, employee)
+    session.commit()
+    return employee
+
+
+def get_employee_to_update(
+    session: Session, current_employee: Employee, employee_id: int
+) -> Employee:
+    """Retourne le collaborateur à modifier, si l'employé connecté en a le droit.
+
+    Lève PermissionDeniedError si l'action est interdite,
+    et NotFoundError si le collaborateur n'existe pas.
+    """
+    require_permission(current_employee, "update_employee")
+    employee = repositories.get_employee_by_id(session, employee_id)
+    if employee is None:
+        raise NotFoundError("Collaborateur introuvable.")
+    return employee
+
+
+def update_employee(
+    session: Session,
+    current_employee: Employee,
+    employee_id: int,
+    *,
+    employee_number: Optional[str] = None,
+    full_name: Optional[str] = None,
+    email: Optional[str] = None,
+    department_name: Optional[str] = None,
+) -> Employee:
+    """Modifie les champs fournis d'un collaborateur ; None conserve la valeur actuelle.
+
+    Toutes les valeurs sont validées avant la moindre modification (tout ou rien).
+    Un gestionnaire ne peut pas changer son propre département.
+    """
+    employee = get_employee_to_update(session, current_employee, employee_id)
+
+    new_number = employee.employee_number
+    if employee_number is not None:
+        new_number = check_employee_number_available(
+            session, employee_number, exclude_id=employee.id
+        )
+    new_name = employee.full_name
+    if full_name is not None:
+        new_name = validate_full_name(full_name)
+    new_email = employee.email
+    if email is not None:
+        new_email = check_employee_email_available(session, email, exclude_id=employee.id)
+    new_department = employee.department
+    if department_name is not None:
+        new_department = _get_department(session, department_name)
+
+    if employee.id == current_employee.id and new_department is not employee.department:
+        raise PermissionDeniedError("Vous ne pouvez pas modifier votre propre département.")
+
+    employee.employee_number = new_number
+    employee.full_name = new_name
+    employee.email = new_email
+    employee.department = new_department
     session.commit()
     return employee
