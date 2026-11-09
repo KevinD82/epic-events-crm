@@ -1,6 +1,6 @@
 """Point d'entrée de l'application CRM Epic Events.
 
-Usage : python epicevents.py <commande>
+Usage : python epicevents.py <commande> [arguments]
 """
 
 import sys
@@ -17,15 +17,21 @@ from crm.auth import (
 )
 from crm.database import SessionLocal
 from crm.permissions import ALL_DEPARTMENTS, PermissionDeniedError, require_permission
-from crm.prompts import prompt_field, prompt_password
-from crm.validators import ValidationError, validate_choice, validate_full_name
+from crm.prompts import prompt_field, prompt_optional_field, prompt_password
 from crm.validators import (
     ValidationError,
     validate_choice,
     validate_full_name,
+    validate_id,
 )
 
 DATE_FORMAT = "%d/%m/%Y %H:%M"
+DEPARTMENT_CHOICES = ", ".join(sorted(ALL_DEPARTMENTS))
+
+
+def _validate_department(value: str) -> str:
+    """Valide un nom de département saisi au clavier."""
+    return validate_choice(value, "département", ALL_DEPARTMENTS)
 
 
 def login() -> None:
@@ -103,7 +109,6 @@ def create_employee() -> None:
     with SessionLocal() as session:
         current_employee = require_authentication(session)
         require_permission(current_employee, "create_employee")
-        choices = ", ".join(sorted(ALL_DEPARTMENTS))
 
         employee_number = prompt_field(
             "Numéro d'employé",
@@ -115,8 +120,7 @@ def create_employee() -> None:
             lambda value: services.check_employee_email_available(session, value),
         )
         department_name = prompt_field(
-            f"Département ({choices})",
-            lambda value: validate_choice(value, "département", ALL_DEPARTMENTS),
+            f"Département ({DEPARTMENT_CHOICES})", _validate_department
         )
         password = prompt_password()
 
@@ -132,6 +136,54 @@ def create_employee() -> None:
         print(f"Collaborateur {employee.full_name} créé (identifiant {employee.id}).")
 
 
+def update_employee(employee_id: str) -> None:
+    """Modifie un collaborateur (réservé à la gestion)."""
+    with SessionLocal() as session:
+        current_employee = require_authentication(session)
+        identifier = validate_id(employee_id)
+        employee = services.get_employee_to_update(session, current_employee, identifier)
+        print(f"Modification de {employee.full_name}")
+        print("(laisser vide pour conserver la valeur actuelle)")
+
+        employee_number = prompt_optional_field(
+            "Numéro d'employé",
+            employee.employee_number,
+            lambda value: services.check_employee_number_available(
+                session, value, exclude_id=identifier
+            ),
+        )
+        full_name = prompt_optional_field(
+            "Nom complet", employee.full_name, validate_full_name
+        )
+        email = prompt_optional_field(
+            "Email",
+            employee.email,
+            lambda value: services.check_employee_email_available(
+                session, value, exclude_id=identifier
+            ),
+        )
+        department_name = None
+        if employee.id == current_employee.id:
+            print("Département : vous ne pouvez pas modifier votre propre département.")
+        else:
+            department_name = prompt_optional_field(
+                f"Département ({DEPARTMENT_CHOICES})",
+                employee.department.name,
+                _validate_department,
+            )
+
+        updated = services.update_employee(
+            session,
+            current_employee,
+            identifier,
+            employee_number=employee_number,
+            full_name=full_name,
+            email=email,
+            department_name=department_name,
+        )
+        print(f"Collaborateur {updated.full_name} modifié.")
+
+
 COMMANDS = {
     "login": (login, ()),
     "logout": (logout, ()),
@@ -140,7 +192,16 @@ COMMANDS = {
     "contracts": (contracts, ()),
     "events": (events, ()),
     "create-employee": (create_employee, ()),
+    "update-employee": (update_employee, ("id",)),
 }
+
+EXPECTED_ERRORS = (
+    AuthenticationError,
+    PermissionDeniedError,
+    ValidationError,
+    services.NotFoundError,
+)
+
 
 def print_usage() -> None:
     """Affiche la façon d'utiliser le programme et la liste des commandes."""
@@ -162,7 +223,7 @@ def main(argv: list[str]) -> int:
         return 2
     try:
         command(*values)
-    except (AuthenticationError, PermissionDeniedError, ValidationError) as error:
+    except EXPECTED_ERRORS as error:
         print(f"Erreur : {error}")
         return 1
     return 0

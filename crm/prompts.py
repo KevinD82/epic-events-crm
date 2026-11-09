@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from getpass import getpass
+from typing import Optional
 
 from crm.validators import validate_password
 
@@ -29,3 +30,20 @@ def prompt_password() -> str:
             print("Erreur : les deux mots de passe ne correspondent pas.")
             continue
         return password
+
+
+def prompt_optional_field(
+    label: str, current: str, validator: Callable[[str], str]
+) -> Optional[str]:
+    """Demande une saisie facultative : une saisie vide conserve la valeur actuelle.
+
+    Retourne None si l'utilisateur ne saisit rien, sinon la valeur validée.
+    """
+    while True:
+        value = input(f"{label} [{current}] : ")
+        if not value.strip():
+            return None
+        try:
+            return validator(value)
+        except ValueError as error:
+            print(f"Erreur : {error}")

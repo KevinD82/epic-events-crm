@@ -32,3 +32,15 @@ def test_prompt_password_rejects_weak_and_mismatched_passwords(monkeypatch, caps
     output = capsys.readouterr().out
     assert "au moins 12 caractères" in output
     assert "ne correspondent pas" in output
+
+
+def test_prompt_optional_field_returns_none_when_empty(monkeypatch):
+    monkeypatch.setattr("builtins.input", _answers("   "))
+    assert prompts.prompt_optional_field("Email", "a@b.fr", validate_email) is None
+
+
+def test_prompt_optional_field_validates_new_value(monkeypatch, capsys):
+    monkeypatch.setattr("builtins.input", _answers("faux", "Nouveau@EpicEvents.fr"))
+    result = prompts.prompt_optional_field("Email", "a@b.fr", validate_email)
+    assert result == "nouveau@epicevents.fr"
+    assert "Erreur : Adresse email invalide." in capsys.readouterr().out
