@@ -75,7 +75,8 @@ def clients() -> None:
             print("Aucun client.")
         for client in all_clients:
             sales = client.sales_contact.full_name
-            print(f"{client.full_name} | {client.company_name} | {client.email}")
+            name = client.full_name
+            print(f"n°{client.id} | {name} | {client.company_name} | {client.email}")
             print(f"    {client.phone} | commercial : {sales}")
 
 
@@ -109,6 +110,16 @@ def events() -> None:
             print(f"{event.name} | client : {event.client.full_name}")
             print(f"    du {start} au {end} | {event.location}")
             print(f"    {event.attendees} participants | support : {support_name}")
+
+
+def employees() -> None:
+    """Affiche tous les collaborateurs (réservé à la gestion)."""
+    with SessionLocal() as session:
+        current_employee = require_authentication(session)
+        for employee in services.list_employees(session, current_employee):
+            department = employee.department.name
+            print(f"n°{employee.id} | {employee.employee_number} | {employee.full_name}")
+            print(f"    {employee.email} | {department}")
 
 
 def create_employee() -> None:
@@ -288,6 +299,7 @@ COMMANDS = {
     "clients": (clients, ()),
     "contracts": (contracts, ()),
     "events": (events, ()),
+    "employees": (employees, ()),
     "create-employee": (create_employee, ()),
     "update-employee": (update_employee, ("id",)),
     "delete-employee": (delete_employee, ("id",)),

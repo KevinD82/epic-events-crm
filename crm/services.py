@@ -361,3 +361,9 @@ def update_client(
     client.company_name = new_company
     session.commit()
     return client
+
+
+def list_employees(session: Session, employee: Employee) -> list[Employee]:
+    """Retourne tous les collaborateurs, si l'employé connecté appartient à la gestion."""
+    require_permission(employee, "read_employees")
+    return repositories.get_all_employees(session)

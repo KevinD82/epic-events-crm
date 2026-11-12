@@ -83,3 +83,13 @@ def get_client_by_id(session: Session, client_id: int) -> Optional[Client]:
 def get_client_by_email(session: Session, email: str) -> Optional[Client]:
     """Retourne le client ayant cet email, ou None s'il n'y en a pas."""
     return session.scalar(select(Client).where(Client.email == email))
+
+
+def get_all_employees(session: Session) -> list[Employee]:
+    """Retourne tous les collaborateurs, triés par nom, avec leur département."""
+    query = (
+        select(Employee)
+        .options(selectinload(Employee.department))
+        .order_by(Employee.full_name, Employee.id)
+    )
+    return list(session.scalars(query))

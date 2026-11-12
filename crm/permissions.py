@@ -13,6 +13,7 @@ PERMISSIONS = {
     "read_contracts": ALL_DEPARTMENTS,
     "read_events": ALL_DEPARTMENTS,
     # Collaborateurs : gestion uniquement
+    "read_employees": frozenset({MANAGEMENT}),
     "create_employee": frozenset({MANAGEMENT}),
     "update_employee": frozenset({MANAGEMENT}),
     "delete_employee": frozenset({MANAGEMENT}),

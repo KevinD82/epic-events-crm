@@ -6,7 +6,7 @@ import pytest
 
 from crm.models import Client, Contract, Department, Employee
 from crm.permissions import PermissionDeniedError
-from crm.services import list_clients, list_contracts, list_events
+from crm.services import list_clients, list_contracts, list_employees, list_events
 
 SERVICES = [list_clients, list_contracts, list_events]
 
@@ -43,3 +43,17 @@ def test_list_contracts_returns_the_stored_contracts(db_session, make_employee):
     db_session.add_all([client, contract])
     db_session.flush()
     assert list_contracts(db_session, sales) == [contract]
+
+
+def test_management_can_list_employees(db_session, make_employee):
+    manager = make_employee("gestion", "G001")
+    make_employee("support", "S001")
+    numbers = [employee.employee_number for employee in list_employees(db_session, manager)]
+    assert numbers == ["G001", "S001"]
+
+
+@pytest.mark.parametrize("department", ["commercial", "support"])
+def test_other_departments_cannot_list_employees(db_session, make_employee, department):
+    employee = make_employee(department, "E001")
+    with pytest.raises(PermissionDeniedError):
+        list_employees(db_session, employee)

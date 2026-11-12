@@ -15,6 +15,7 @@ EXPECTED = {
     "read_clients": {"gestion", "commercial", "support"},
     "read_contracts": {"gestion", "commercial", "support"},
     "read_events": {"gestion", "commercial", "support"},
+    "read_employees": {"gestion"},
     "create_employee": {"gestion"},
     "update_employee": {"gestion"},
     "delete_employee": {"gestion"},
