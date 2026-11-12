@@ -3,11 +3,13 @@
 import pytest
 
 from crm.validators import (
-    validate_choice,
     ValidationError,
+    validate_choice,
+    validate_company_name,
     validate_email,
     validate_id,
     validate_password,
+    validate_phone,
     validate_required_text,
 )
 
@@ -84,3 +86,29 @@ def test_validate_choice_accepts_allowed_value():
 def test_validate_choice_lists_allowed_values():
     with pytest.raises(ValidationError, match="gestion, support"):
         validate_choice("stagiaire", "département", {"support", "gestion"})
+
+
+@pytest.mark.parametrize(
+    "value, expected",
+    [
+        (" +678 123 456 78 ", "+678 123 456 78"),
+        ("03.20.12.34.56", "03.20.12.34.56"),
+        ("(+33) 6-12-34-56-78", "(+33) 6-12-34-56-78"),
+    ],
+)
+def test_validate_phone_accepts_common_formats(value, expected):
+    assert validate_phone(value) == expected
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["", "abc", "12345", "06 12 34 56 78 x", "06+12345678", "1234567890123456", "- - -"],
+)
+def test_validate_phone_rejects_invalid_values(value):
+    with pytest.raises(ValidationError, match="téléphone invalide"):
+        validate_phone(value)
+
+
+def test_validate_company_name_is_required():
+    with pytest.raises(ValidationError, match="entreprise"):
+        validate_company_name("   ")

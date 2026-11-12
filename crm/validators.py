@@ -9,6 +9,11 @@ EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 PASSWORD_MIN_LENGTH = 12
 PASSWORD_MAX_LENGTH = 128
 
+PHONE_MAX_LENGTH = 30
+PHONE_PATTERN = re.compile(r"^\(?\+?[0-9 .()\-]+$")
+PHONE_MIN_DIGITS = 6
+PHONE_MAX_DIGITS = 15
+
 
 class ValidationError(ValueError):
     """Levée quand une donnée saisie ne respecte pas les règles de validation."""
@@ -106,3 +111,25 @@ def validate_employee_number(value: str) -> str:
 def validate_full_name(value: str) -> str:
     """Vérifie un nom complet (obligatoire, 100 caractères au maximum)."""
     return validate_required_text(value, "nom complet", 100)
+
+
+def validate_phone(value: str) -> str:
+    """Vérifie un numéro de téléphone.
+
+    Caractères acceptés : chiffres, espaces, points, tirets, parenthèses, et un « + »
+    au début ou juste après une parenthèse ouvrante. Entre 6 et 15 chiffres.
+    """
+    phone = value.strip()
+    digits = sum(char.isdigit() for char in phone)
+    if (
+        len(phone) > PHONE_MAX_LENGTH
+        or not PHONE_PATTERN.match(phone)
+        or not PHONE_MIN_DIGITS <= digits <= PHONE_MAX_DIGITS
+    ):
+        raise ValidationError("Numéro de téléphone invalide.")
+    return phone
+
+
+def validate_company_name(value: str) -> str:
+    """Vérifie un nom d'entreprise (obligatoire, 100 caractères au maximum)."""
+    return validate_required_text(value, "entreprise", 100)
