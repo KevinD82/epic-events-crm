@@ -73,3 +73,13 @@ def delete(session: Session, instance: Base) -> None:
     """Supprime un objet de la base (la suppression est validée par le service)."""
     session.delete(instance)
     session.flush()
+
+
+def get_client_by_id(session: Session, client_id: int) -> Optional[Client]:
+    """Retourne le client ayant cet identifiant, ou None s'il n'existe pas."""
+    return session.get(Client, client_id)
+
+
+def get_client_by_email(session: Session, email: str) -> Optional[Client]:
+    """Retourne le client ayant cet email, ou None s'il n'y en a pas."""
+    return session.scalar(select(Client).where(Client.email == email))

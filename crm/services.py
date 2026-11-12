@@ -17,10 +17,12 @@ from crm.security import hash_password
 from crm.validators import (
     ValidationError,
     validate_choice,
+    validate_company_name,
     validate_email,
     validate_employee_number,
     validate_full_name,
     validate_password,
+    validate_phone,
 )
 
 PLACEHOLDER_NUMBER = "C000"
@@ -265,3 +267,42 @@ def delete_employee(
     repositories.delete(session, employee)
     session.commit()
     return released
+
+
+def check_client_email_available(
+    session: Session, value: str, exclude_id: Optional[int] = None
+) -> str:
+    """Valide un email de client et vérifie qu'aucun autre client ne l'utilise."""
+    email = validate_email(value)
+    existing = repositories.get_client_by_email(session, email)
+    if existing is not None and existing.id != exclude_id:
+        raise ValidationError("Cet email est déjà utilisé par un autre client.")
+    return email
+
+
+def create_client(
+    session: Session,
+    current_employee: Employee,
+    *,
+    full_name: str,
+    email: str,
+    phone: str,
+    company_name: str,
+) -> Client:
+    """Crée un client rattaché au commercial connecté.
+
+    Lève PermissionDeniedError si l'employé connecté n'est pas commercial,
+    et ValidationError si une donnée est invalide ou si l'email est déjà utilisé.
+    """
+    require_permission(current_employee, "create_client")
+
+    client = Client(
+        full_name=validate_full_name(full_name),
+        email=check_client_email_available(session, email),
+        phone=validate_phone(phone),
+        company_name=validate_company_name(company_name),
+        sales_contact=current_employee,
+    )
+    repositories.add(session, client)
+    session.commit()
+    return client
