@@ -21,8 +21,10 @@ from crm.prompts import prompt_field, prompt_optional_field, prompt_password
 from crm.validators import (
     ValidationError,
     validate_choice,
+    validate_company_name,
     validate_full_name,
     validate_id,
+    validate_phone,
 )
 
 DATE_FORMAT = "%d/%m/%Y %H:%M"
@@ -218,6 +220,31 @@ def delete_employee(employee_id: str) -> None:
         print(f"Collaborateur {name} supprimé.")
         _print_released(moved_clients, freed_events)
 
+
+def create_client() -> None:
+    """Crée un client rattaché au commercial connecté."""
+    with SessionLocal() as session:
+        current_employee = require_authentication(session)
+        require_permission(current_employee, "create_client")
+
+        full_name = prompt_field("Nom complet", validate_full_name)
+        email = prompt_field(
+            "Email",
+            lambda value: services.check_client_email_available(session, value),
+        )
+        phone = prompt_field("Téléphone", validate_phone)
+        company_name = prompt_field("Entreprise", validate_company_name)
+
+        client = services.create_client(
+            session,
+            current_employee,
+            full_name=full_name,
+            email=email,
+            phone=phone,
+            company_name=company_name,
+        )
+        print(f"Client {client.full_name} créé (identifiant {client.id}).")
+
 COMMANDS = {
     "login": (login, ()),
     "logout": (logout, ()),
@@ -228,6 +255,7 @@ COMMANDS = {
     "create-employee": (create_employee, ()),
     "update-employee": (update_employee, ("id",)),
     "delete-employee": (delete_employee, ("id",)),
+    "create-client": (create_client, ()),
 }
 
 EXPECTED_ERRORS = (
