@@ -306,3 +306,58 @@ def create_client(
     repositories.add(session, client)
     session.commit()
     return client
+
+
+def get_client_to_update(
+    session: Session, current_employee: Employee, client_id: int
+) -> Client:
+    """Retourne le client à modifier, s'il appartient au commercial connecté.
+
+    Lève PermissionDeniedError si l'employé n'est pas commercial ou si le client
+    appartient à un autre commercial, et NotFoundError si le client n'existe pas.
+    """
+    require_permission(current_employee, "update_client")
+    client = repositories.get_client_by_id(session, client_id)
+    if client is None:
+        raise NotFoundError("Client introuvable.")
+    if client.sales_contact_id != current_employee.id:
+        raise PermissionDeniedError("Vous ne pouvez modifier que vos propres clients.")
+    return client
+
+
+def update_client(
+    session: Session,
+    current_employee: Employee,
+    client_id: int,
+    *,
+    full_name: Optional[str] = None,
+    email: Optional[str] = None,
+    phone: Optional[str] = None,
+    company_name: Optional[str] = None,
+) -> Client:
+    """Modifie les champs fournis d'un client du commercial connecté.
+
+    None conserve la valeur actuelle. Toutes les valeurs sont validées avant
+    la moindre modification (tout ou rien).
+    """
+    client = get_client_to_update(session, current_employee, client_id)
+
+    new_name = client.full_name if full_name is None else validate_full_name(full_name)
+    new_email = (
+        client.email
+        if email is None
+        else check_client_email_available(session, email, exclude_id=client.id)
+    )
+    new_phone = client.phone if phone is None else validate_phone(phone)
+    new_company = (
+        client.company_name
+        if company_name is None
+        else validate_company_name(company_name)
+    )
+
+    client.full_name = new_name
+    client.email = new_email
+    client.phone = new_phone
+    client.company_name = new_company
+    session.commit()
+    return client
