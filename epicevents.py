@@ -245,6 +245,42 @@ def create_client() -> None:
         )
         print(f"Client {client.full_name} créé (identifiant {client.id}).")
 
+
+def update_client(client_id: str) -> None:
+    """Modifie un client du commercial connecté."""
+    with SessionLocal() as session:
+        current_employee = require_authentication(session)
+        identifier = validate_id(client_id)
+        client = services.get_client_to_update(session, current_employee, identifier)
+        print(f"Modification de {client.full_name}")
+        print("(laisser vide pour conserver la valeur actuelle)")
+
+        full_name = prompt_optional_field(
+            "Nom complet", client.full_name, validate_full_name
+        )
+        email = prompt_optional_field(
+            "Email",
+            client.email,
+            lambda value: services.check_client_email_available(
+                session, value, exclude_id=identifier
+            ),
+        )
+        phone = prompt_optional_field("Téléphone", client.phone, validate_phone)
+        company_name = prompt_optional_field(
+            "Entreprise", client.company_name, validate_company_name
+        )
+
+        updated = services.update_client(
+            session,
+            current_employee,
+            identifier,
+            full_name=full_name,
+            email=email,
+            phone=phone,
+            company_name=company_name,
+        )
+        print(f"Client {updated.full_name} modifié.")
+
 COMMANDS = {
     "login": (login, ()),
     "logout": (logout, ()),
@@ -256,6 +292,7 @@ COMMANDS = {
     "update-employee": (update_employee, ("id",)),
     "delete-employee": (delete_employee, ("id",)),
     "create-client": (create_client, ()),
+    "update-client": (update_client, ("id",)),
 }
 
 EXPECTED_ERRORS = (
