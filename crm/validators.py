@@ -109,8 +109,15 @@ def validate_employee_number(value: str) -> str:
 
 
 def validate_full_name(value: str) -> str:
-    """Vérifie un nom complet (obligatoire, 100 caractères au maximum)."""
-    return validate_required_text(value, "nom complet", 100)
+    """Vérifie un nom complet.
+
+    Obligatoire, 100 caractères au maximum, et au moins une lettre : un nom fait
+    uniquement de chiffres ou de symboles est presque toujours une erreur de saisie.
+    """
+    full_name = validate_required_text(value, "nom complet", 100)
+    if not any(char.isalpha() for char in full_name):
+        raise ValidationError("Le nom complet doit contenir au moins une lettre.")
+    return full_name
 
 
 def validate_phone(value: str) -> str:

@@ -7,6 +7,7 @@ from crm.validators import (
     validate_choice,
     validate_company_name,
     validate_email,
+    validate_full_name,
     validate_id,
     validate_password,
     validate_phone,
@@ -112,3 +113,14 @@ def test_validate_phone_rejects_invalid_values(value):
 def test_validate_company_name_is_required():
     with pytest.raises(ValidationError, match="entreprise"):
         validate_company_name("   ")
+
+
+@pytest.mark.parametrize("value", ["Aliénor Vichum", "Jean-Pierre O'Connor", "Louis XIV"])
+def test_validate_full_name_accepts_real_names(value):
+    assert validate_full_name(value) == value
+
+
+@pytest.mark.parametrize("value", ["06 99 88 77 66", "1234", "-- !!"])
+def test_validate_full_name_requires_a_letter(value):
+    with pytest.raises(ValidationError, match="au moins une lettre"):
+        validate_full_name(value)
