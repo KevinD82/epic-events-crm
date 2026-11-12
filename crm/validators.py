@@ -2,6 +2,7 @@
 
 import re
 from collections.abc import Collection
+from decimal import Decimal, InvalidOperation
 
 EMAIL_MAX_LENGTH = 255
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -13,6 +14,7 @@ PHONE_MAX_LENGTH = 30
 PHONE_PATTERN = re.compile(r"^\(?\+?[0-9 .()\-]+$")
 PHONE_MIN_DIGITS = 6
 PHONE_MAX_DIGITS = 15
+AMOUNT_MAX = Decimal("99999999.99")
 
 
 class ValidationError(ValueError):
@@ -140,3 +142,32 @@ def validate_phone(value: str) -> str:
 def validate_company_name(value: str) -> str:
     """Vérifie un nom d'entreprise (obligatoire, 100 caractères au maximum)."""
     return validate_required_text(value, "entreprise", 100)
+
+
+def validate_amount(value: str, field_name: str) -> Decimal:
+    """Convertit un montant saisi en Decimal à deux décimales.
+
+    Accepte la virgule ou le point, et les espaces entre les milliers.
+    Lève ValidationError si le montant est mal écrit, négatif, trop grand
+    ou s'il a plus de deux chiffres après la virgule.
+    """
+    text = value.strip().replace(" ", "").replace(",", ".")
+    try:
+        amount = Decimal(text)
+    except InvalidOperation:
+        amount = None
+    if amount is None or not amount.is_finite():
+        raise ValidationError(
+            f"Le champ « {field_name} » doit être un montant (exemple : 1500,50)."
+        )
+    if amount != amount.quantize(Decimal("0.01")):
+        raise ValidationError(
+            f"Le champ « {field_name} » doit avoir au plus 2 chiffres après la virgule."
+        )
+    if amount < 0:
+        raise ValidationError(f"Le champ « {field_name} » ne peut pas être négatif.")
+    if amount > AMOUNT_MAX:
+        raise ValidationError(
+            f"Le champ « {field_name} » ne doit pas dépasser 99 999 999,99."
+        )
+    return amount.quantize(Decimal("0.01"))

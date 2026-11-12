@@ -1,9 +1,12 @@
 """Tests unitaires des validateurs de saisie (crm/validators.py)."""
 
+from decimal import Decimal
+
 import pytest
 
 from crm.validators import (
     ValidationError,
+    validate_amount,
     validate_choice,
     validate_company_name,
     validate_email,
@@ -124,3 +127,35 @@ def test_validate_full_name_accepts_real_names(value):
 def test_validate_full_name_requires_a_letter(value):
     with pytest.raises(ValidationError, match="au moins une lettre"):
         validate_full_name(value)
+
+
+@pytest.mark.parametrize(
+    "value, expected",
+    [
+        ("1500", "1500.00"),
+        (" 1 500,5 ", "1500.50"),
+        ("0", "0.00"),
+        ("99999999.99", "99999999.99"),
+    ],
+)
+def test_validate_amount_accepts_valid_amounts(value, expected):
+    result = validate_amount(value, "montant total")
+    assert isinstance(result, Decimal)
+    assert str(result) == expected
+
+
+@pytest.mark.parametrize(
+    "value, message",
+    [
+        ("abc", "doit être un montant"),
+        ("", "doit être un montant"),
+        ("NaN", "doit être un montant"),
+        ("Infinity", "doit être un montant"),
+        ("12.345", "2 chiffres"),
+        ("-5", "négatif"),
+        ("100000000", "dépasser"),
+    ],
+)
+def test_validate_amount_rejects_invalid_amounts(value, message):
+    with pytest.raises(ValidationError, match=message):
+        validate_amount(value, "montant total")
