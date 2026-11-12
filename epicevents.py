@@ -348,6 +348,51 @@ def create_contract() -> None:
         print(f"Contrat n°{contract.id} créé pour {client.full_name}, non signé.")
         print(f"    total {total} €, reste dû {remaining} €")
 
+
+def update_contract(contract_id: str) -> None:
+    """Modifie un contrat (gestion : tous ; commercial : ceux de ses clients)."""
+    with SessionLocal() as session:
+        current_employee = require_authentication(session)
+        identifier = validate_id(contract_id)
+        contract = services.get_contract_to_update(
+            session, current_employee, identifier
+        )
+        print(f"Modification du contrat n°{contract.id} ({contract.client.full_name})")
+        print("(laisser vide pour conserver la valeur actuelle)")
+
+        client = prompt_optional_field(
+            "Identifiant du client",
+            str(contract.client_id),
+            lambda value: services.check_client(session, value),
+        )
+        total_amount = prompt_optional_field(
+            "Montant total",
+            str(contract.total_amount),
+            lambda value: str(validate_amount(value, "montant total")),
+        )
+        remaining_amount = prompt_optional_field(
+            "Reste dû",
+            str(contract.remaining_amount),
+            lambda value: str(validate_amount(value, "reste dû")),
+        )
+        signed = prompt_optional_field(
+            "Signé (oui/non)",
+            "oui" if contract.is_signed else "non",
+            _validate_yes_no,
+        )
+
+        updated = services.update_contract(
+            session,
+            current_employee,
+            identifier,
+            client_id=None if client is None else client.id,
+            total_amount=total_amount,
+            remaining_amount=remaining_amount,
+            is_signed=None if signed is None else signed == "oui",
+        )
+        status = "signé" if updated.is_signed else "non signé"
+        print(f"Contrat n°{updated.id} modifié ({status}).")
+
 COMMANDS = {
     "login": (login, ()),
     "logout": (logout, ()),
@@ -363,6 +408,7 @@ COMMANDS = {
     "update-client": (update_client, ("id",)),
     "reassign-client": (reassign_client, ("id",)),
     "create-contract": (create_contract, ()),
+    "update-contract": (update_contract, ("id",)),
 }
 
 EXPECTED_ERRORS = (
