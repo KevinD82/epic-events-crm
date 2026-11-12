@@ -1,5 +1,7 @@
 """Logique métier : vérifie les droits avant d'accéder aux données (couche Service)."""
 
+from decimal import Decimal
+
 from typing import Optional
 
 from sqlalchemy.orm import Session
@@ -16,6 +18,7 @@ from crm.permissions import (
 from crm.security import hash_password
 from crm.validators import (
     ValidationError,
+    validate_amount,
     validate_choice,
     validate_company_name,
     validate_email,
@@ -423,3 +426,52 @@ def reassign_client(
     client.sales_contact = _get_available_sales_contact(session, sales_contact_id)
     session.commit()
     return client
+
+
+def check_client(session: Session, value: str) -> Client:
+    """Valide un identifiant de client saisi et retourne le client correspondant."""
+    client = repositories.get_client_by_id(session, validate_id(value))
+    if client is None:
+        raise ValidationError("Client introuvable.")
+    return client
+
+
+def _check_remaining_amount(total_amount: Decimal, remaining_amount: Decimal) -> None:
+    """Vérifie que le reste dû ne dépasse pas le montant total."""
+    if remaining_amount > total_amount:
+        raise ValidationError("Le reste dû ne peut pas dépasser le montant total.")
+
+
+def create_contract(
+    session: Session,
+    current_employee: Employee,
+    *,
+    client_id: int,
+    total_amount: str,
+    remaining_amount: Optional[str] = None,
+) -> Contract:
+    """Crée un contrat non signé pour un client (réservé à la gestion).
+
+    Si le reste dû n'est pas fourni, il vaut le montant total.
+    Lève PermissionDeniedError, NotFoundError ou ValidationError.
+    """
+    require_permission(current_employee, "create_contract")
+    client = repositories.get_client_by_id(session, client_id)
+    if client is None:
+        raise NotFoundError("Client introuvable.")
+
+    total = validate_amount(total_amount, "montant total")
+    remaining = (
+        total if remaining_amount is None else validate_amount(remaining_amount, "reste dû")
+    )
+    _check_remaining_amount(total, remaining)
+
+    contract = Contract(
+        client=client,
+        total_amount=total,
+        remaining_amount=remaining,
+        is_signed=False,
+    )
+    repositories.add(session, contract)
+    session.commit()
+    return contract
