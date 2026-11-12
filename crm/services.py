@@ -21,6 +21,7 @@ from crm.validators import (
     validate_email,
     validate_employee_number,
     validate_full_name,
+    validate_id,
     validate_password,
     validate_phone,
 )
@@ -367,3 +368,58 @@ def list_employees(session: Session, employee: Employee) -> list[Employee]:
     """Retourne tous les collaborateurs, si l'employé connecté appartient à la gestion."""
     require_permission(employee, "read_employees")
     return repositories.get_all_employees(session)
+
+
+def _get_available_sales_contact(session: Session, employee_id: int) -> Employee:
+    """Retourne le commercial ayant cet identifiant, s'il peut recevoir des clients.
+
+    Le collaborateur temporaire est exclu : il ne reçoit des clients
+    qu'automatiquement, lors d'une suppression ou d'un changement de rôle.
+    """
+    sales_contact = repositories.get_employee_by_id(session, employee_id)
+    if (
+        sales_contact is None
+        or sales_contact.department.name != SALES
+        or sales_contact.employee_number == PLACEHOLDER_NUMBER
+    ):
+        raise ValidationError("Choisissez l'identifiant d'un commercial de la liste.")
+    return sales_contact
+
+
+def check_sales_contact(session: Session, value: str) -> Employee:
+    """Valide un identifiant saisi et retourne le commercial correspondant."""
+    return _get_available_sales_contact(session, validate_id(value))
+
+
+def list_available_sales_contacts(
+    session: Session, current_employee: Employee
+) -> list[Employee]:
+    """Retourne les commerciaux à qui la gestion peut attribuer un client."""
+    require_permission(current_employee, "reassign_client")
+    sales_contacts = repositories.get_employees_by_department(session, SALES)
+    return [
+        employee
+        for employee in sales_contacts
+        if employee.employee_number != PLACEHOLDER_NUMBER
+    ]
+
+
+def get_client_to_reassign(
+    session: Session, current_employee: Employee, client_id: int
+) -> Client:
+    """Retourne le client à réattribuer, si l'employé connecté appartient à la gestion."""
+    require_permission(current_employee, "reassign_client")
+    client = repositories.get_client_by_id(session, client_id)
+    if client is None:
+        raise NotFoundError("Client introuvable.")
+    return client
+
+
+def reassign_client(
+    session: Session, current_employee: Employee, client_id: int, sales_contact_id: int
+) -> Client:
+    """Attribue un client à un autre commercial (réservé à la gestion)."""
+    client = get_client_to_reassign(session, current_employee, client_id)
+    client.sales_contact = _get_available_sales_contact(session, sales_contact_id)
+    session.commit()
+    return client

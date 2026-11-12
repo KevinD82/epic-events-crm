@@ -292,6 +292,28 @@ def update_client(client_id: str) -> None:
         )
         print(f"Client {updated.full_name} modifié.")
 
+
+def reassign_client(client_id: str) -> None:
+    """Attribue un client à un autre commercial (réservé à la gestion)."""
+    with SessionLocal() as session:
+        current_employee = require_authentication(session)
+        identifier = validate_id(client_id)
+        client = services.get_client_to_reassign(session, current_employee, identifier)
+        current_sales = client.sales_contact.full_name
+        print(f"Client {client.full_name}, commercial actuel : {current_sales}")
+        print("Commerciaux disponibles :")
+        for sales in services.list_available_sales_contacts(session, current_employee):
+            print(f"  n°{sales.id} | {sales.full_name}")
+
+        new_sales = prompt_field(
+            "Identifiant du nouveau commercial",
+            lambda value: services.check_sales_contact(session, value),
+        )
+        updated = services.reassign_client(
+            session, current_employee, identifier, new_sales.id
+        )
+        print(f"Client {updated.full_name} attribué à {updated.sales_contact.full_name}.")
+
 COMMANDS = {
     "login": (login, ()),
     "logout": (logout, ()),
@@ -305,6 +327,7 @@ COMMANDS = {
     "delete-employee": (delete_employee, ("id",)),
     "create-client": (create_client, ()),
     "update-client": (update_client, ("id",)),
+    "reassign-client": (reassign_client, ("id",)),
 }
 
 EXPECTED_ERRORS = (

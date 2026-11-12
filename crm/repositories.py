@@ -93,3 +93,14 @@ def get_all_employees(session: Session) -> list[Employee]:
         .order_by(Employee.full_name, Employee.id)
     )
     return list(session.scalars(query))
+
+
+def get_employees_by_department(session: Session, department_name: str) -> list[Employee]:
+    """Retourne les collaborateurs d'un département, triés par nom."""
+    query = (
+        select(Employee)
+        .join(Employee.department)
+        .where(Department.name == department_name)
+        .order_by(Employee.full_name, Employee.id)
+    )
+    return list(session.scalars(query))

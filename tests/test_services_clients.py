@@ -6,7 +6,11 @@ from crm.permissions import PermissionDeniedError
 from crm.services import (
     NotFoundError,
     check_client_email_available,
+    check_sales_contact,
     create_client,
+    ensure_placeholder_employee,
+    list_available_sales_contacts,
+    reassign_client,
     update_client,
 )
 from crm.validators import ValidationError
@@ -128,3 +132,67 @@ def test_invalid_field_leaves_client_unchanged(db_session, make_employee):
             email="autre@startup.io",
         )
     assert client.full_name == "Kevin Casey"
+
+
+# --- Réattribution ---
+
+
+def test_management_can_reassign_client(db_session, make_employee):
+    manager = make_employee("gestion", "G001")
+    owner = make_employee("commercial", "C001")
+    new_owner = make_employee("commercial", "C002")
+    client = create_client(db_session, owner, **NEW_CLIENT)
+    reassign_client(db_session, manager, client.id, new_owner.id)
+    assert client.sales_contact is new_owner
+
+
+@pytest.mark.parametrize("department", ["commercial", "support"])
+def test_other_departments_cannot_reassign_client(
+    db_session, make_employee, department
+):
+    owner = make_employee("commercial", "C001")
+    employee = make_employee(department, "E001")
+    client = create_client(db_session, owner, **NEW_CLIENT)
+    with pytest.raises(PermissionDeniedError):
+        reassign_client(db_session, employee, client.id, owner.id)
+
+
+def test_unknown_client_cannot_be_reassigned(db_session, make_employee):
+    manager = make_employee("gestion", "G001")
+    sales = make_employee("commercial", "C001")
+    with pytest.raises(NotFoundError, match="Client introuvable"):
+        reassign_client(db_session, manager, 999999, sales.id)
+
+
+def test_client_cannot_be_given_to_a_non_sales_employee(db_session, make_employee):
+    manager = make_employee("gestion", "G001")
+    owner = make_employee("commercial", "C001")
+    support = make_employee("support", "S001")
+    client = create_client(db_session, owner, **NEW_CLIENT)
+    with pytest.raises(ValidationError, match="commercial de la liste"):
+        reassign_client(db_session, manager, client.id, support.id)
+    assert client.sales_contact is owner
+
+
+def test_client_cannot_be_given_to_the_placeholder(db_session, make_employee):
+    manager = make_employee("gestion", "G001")
+    owner = make_employee("commercial", "C001")
+    client = create_client(db_session, owner, **NEW_CLIENT)
+    placeholder = ensure_placeholder_employee(db_session)
+    with pytest.raises(ValidationError, match="commercial de la liste"):
+        reassign_client(db_session, manager, client.id, placeholder.id)
+
+
+def test_available_sales_contacts_exclude_placeholder(db_session, make_employee):
+    manager = make_employee("gestion", "G001")
+    make_employee("commercial", "C001")
+    make_employee("support", "S001")
+    ensure_placeholder_employee(db_session)
+    available = list_available_sales_contacts(db_session, manager)
+    assert [employee.employee_number for employee in available] == ["C001"]
+
+
+@pytest.mark.parametrize("value", ["abc", "999999"])
+def test_check_sales_contact_refuses_invalid_input(db_session, departments, value):
+    with pytest.raises(ValidationError):
+        check_sales_contact(db_session, value)

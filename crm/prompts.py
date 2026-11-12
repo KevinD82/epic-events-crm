@@ -2,12 +2,14 @@
 
 from collections.abc import Callable
 from getpass import getpass
-from typing import Optional
+from typing import Optional, TypeVar
+
+T = TypeVar("T")
 
 from crm.validators import validate_password
 
 
-def prompt_field(label: str, validator: Callable[[str], str]) -> str:
+def prompt_field(label: str, validator: Callable[[str], T]) -> T:
     """Demande une saisie visible jusqu'à ce qu'elle soit acceptée par le validateur."""
     while True:
         try:
