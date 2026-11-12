@@ -35,8 +35,8 @@ def prompt_password() -> str:
 
 
 def prompt_optional_field(
-    label: str, current: str, validator: Callable[[str], str]
-) -> Optional[str]:
+    label: str, current: str, validator: Callable[[str], T]
+) -> Optional[T]:
     """Demande une saisie facultative : une saisie vide conserve la valeur actuelle.
 
     Retourne None si l'utilisateur ne saisit rien, sinon la valeur validée.

@@ -1,7 +1,6 @@
 """Logique métier : vérifie les droits avant d'accéder aux données (couche Service)."""
 
 from decimal import Decimal
-
 from typing import Optional
 
 from sqlalchemy.orm import Session
@@ -473,5 +472,81 @@ def create_contract(
         is_signed=False,
     )
     repositories.add(session, contract)
+    session.commit()
+    return contract
+
+
+def get_contract_to_update(
+    session: Session, current_employee: Employee, contract_id: int
+) -> Contract:
+    """Retourne le contrat à modifier, si l'employé connecté en a le droit.
+
+    La gestion modifie tous les contrats ; un commercial, seulement ceux de ses clients.
+    """
+    require_permission(current_employee, "update_contract")
+    contract = repositories.get_contract_by_id(session, contract_id)
+    if contract is None:
+        raise NotFoundError("Contrat introuvable.")
+    is_sales = current_employee.department.name == SALES
+    if is_sales and contract.client.sales_contact_id != current_employee.id:
+        raise PermissionDeniedError(
+            "Vous ne pouvez modifier que les contrats de vos clients."
+        )
+    return contract
+
+
+def update_contract(
+    session: Session,
+    current_employee: Employee,
+    contract_id: int,
+    *,
+    client_id: Optional[int] = None,
+    total_amount: Optional[str] = None,
+    remaining_amount: Optional[str] = None,
+    is_signed: Optional[bool] = None,
+) -> Contract:
+    """Modifie les champs fournis d'un contrat ; None conserve la valeur actuelle.
+
+    Toutes les valeurs sont validées avant la moindre modification (tout ou rien).
+    Un contrat qui a déjà un événement doit rester signé et garder son client.
+    """
+    contract = get_contract_to_update(session, current_employee, contract_id)
+    has_event = contract.event is not None
+
+    new_client = contract.client
+    if client_id is not None and client_id != contract.client_id:
+        if has_event:
+            raise ValidationError(
+                "Ce contrat a déjà un événement : son client ne peut plus changer."
+            )
+        new_client = repositories.get_client_by_id(session, client_id)
+        if new_client is None:
+            raise NotFoundError("Client introuvable.")
+        is_sales = current_employee.department.name == SALES
+        if is_sales and new_client.sales_contact_id != current_employee.id:
+            raise PermissionDeniedError(
+                "Vous ne pouvez rattacher un contrat qu'à vos propres clients."
+            )
+
+    new_total = (
+        contract.total_amount
+        if total_amount is None
+        else validate_amount(total_amount, "montant total")
+    )
+    new_remaining = (
+        contract.remaining_amount
+        if remaining_amount is None
+        else validate_amount(remaining_amount, "reste dû")
+    )
+    _check_remaining_amount(new_total, new_remaining)
+
+    new_signed = contract.is_signed if is_signed is None else is_signed
+    if has_event and not new_signed:
+        raise ValidationError("Ce contrat a déjà un événement : il doit rester signé.")
+
+    contract.client = new_client
+    contract.total_amount = new_total
+    contract.remaining_amount = new_remaining
+    contract.is_signed = new_signed
     session.commit()
     return contract
