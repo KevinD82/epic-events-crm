@@ -20,6 +20,7 @@ from crm.permissions import ALL_DEPARTMENTS, PermissionDeniedError, require_perm
 from crm.prompts import prompt_field, prompt_optional_field, prompt_password
 from crm.validators import (
     ValidationError,
+    validate_amount,
     validate_choice,
     validate_company_name,
     validate_full_name,
@@ -314,6 +315,39 @@ def reassign_client(client_id: str) -> None:
         )
         print(f"Client {updated.full_name} attribué à {updated.sales_contact.full_name}.")
 
+
+def create_contract() -> None:
+    """Crée un contrat non signé pour un client (réservé à la gestion)."""
+    with SessionLocal() as session:
+        current_employee = require_authentication(session)
+        require_permission(current_employee, "create_contract")
+
+        client = prompt_field(
+            "Identifiant du client",
+            lambda value: services.check_client(session, value),
+        )
+        print(f"Client : {client.full_name} ({client.company_name})")
+        total_amount = prompt_field(
+            "Montant total",
+            lambda value: str(validate_amount(value, "montant total")),
+        )
+        remaining_amount = prompt_optional_field(
+            "Reste dû (vide = montant total)",
+            total_amount,
+            lambda value: str(validate_amount(value, "reste dû")),
+        )
+
+        contract = services.create_contract(
+            session,
+            current_employee,
+            client_id=client.id,
+            total_amount=total_amount,
+            remaining_amount=remaining_amount,
+        )
+        total, remaining = contract.total_amount, contract.remaining_amount
+        print(f"Contrat n°{contract.id} créé pour {client.full_name}, non signé.")
+        print(f"    total {total} €, reste dû {remaining} €")
+
 COMMANDS = {
     "login": (login, ()),
     "logout": (logout, ()),
@@ -328,6 +362,7 @@ COMMANDS = {
     "create-client": (create_client, ()),
     "update-client": (update_client, ("id",)),
     "reassign-client": (reassign_client, ("id",)),
+    "create-contract": (create_contract, ()),
 }
 
 EXPECTED_ERRORS = (
