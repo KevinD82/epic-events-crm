@@ -1,17 +1,23 @@
 """Tests unitaires des validateurs de saisie (crm/validators.py)."""
 
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 import pytest
 
 from crm.validators import (
+    PARIS,
     ValidationError,
     validate_amount,
+    validate_attendees,
     validate_choice,
     validate_company_name,
+    validate_datetime,
     validate_email,
     validate_full_name,
     validate_id,
+    validate_location,
+    validate_notes,
     validate_password,
     validate_phone,
     validate_required_text,
@@ -159,3 +165,43 @@ def test_validate_amount_accepts_valid_amounts(value, expected):
 def test_validate_amount_rejects_invalid_amounts(value, message):
     with pytest.raises(ValidationError, match=message):
         validate_amount(value, "montant total")
+
+
+def test_validate_datetime_attaches_paris_time_zone():
+    result = validate_datetime(" 04/06/2027 13:00 ", "date de début")
+    assert result == datetime(2027, 6, 4, 13, 0, tzinfo=PARIS)
+    assert result.utcoffset() == timedelta(hours=2)
+
+
+@pytest.mark.parametrize(
+    "value", ["2027-06-04 13:00", "31/02/2027 10:00", "04/06/2027", "abc", ""]
+)
+def test_validate_datetime_rejects_invalid_dates(value):
+    with pytest.raises(ValidationError, match="JJ/MM/AAAA HH:MM"):
+        validate_datetime(value, "date de début")
+
+
+@pytest.mark.parametrize("value, expected", [("75", 75), (" 1 ", 1)])
+def test_validate_attendees_accepts_valid_numbers(value, expected):
+    assert validate_attendees(value) == expected
+
+
+@pytest.mark.parametrize("value", ["0", "-3", "abc", "100001", "7.5"])
+def test_validate_attendees_rejects_invalid_numbers(value):
+    with pytest.raises(ValidationError, match="entre 1 et 100 000"):
+        validate_attendees(value)
+
+
+def test_validate_location_is_required():
+    with pytest.raises(ValidationError, match="lieu"):
+        validate_location("   ")
+
+
+@pytest.mark.parametrize("value, expected", [("   ", None), ("  Le DJ  ", "Le DJ")])
+def test_validate_notes_are_optional_and_cleaned(value, expected):
+    assert validate_notes(value) == expected
+
+
+def test_validate_notes_rejects_too_long_text():
+    with pytest.raises(ValidationError, match="2000"):
+        validate_notes("a" * 2001)

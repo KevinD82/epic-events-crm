@@ -2,7 +2,10 @@
 
 import re
 from collections.abc import Collection
+from datetime import datetime
 from decimal import Decimal, InvalidOperation
+from typing import Optional
+from zoneinfo import ZoneInfo
 
 EMAIL_MAX_LENGTH = 255
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -14,7 +17,14 @@ PHONE_MAX_LENGTH = 30
 PHONE_PATTERN = re.compile(r"^\(?\+?[0-9 .()\-]+$")
 PHONE_MIN_DIGITS = 6
 PHONE_MAX_DIGITS = 15
+
 AMOUNT_MAX = Decimal("99999999.99")
+
+PARIS = ZoneInfo("Europe/Paris")
+DATETIME_FORMAT = "%d/%m/%Y %H:%M"
+ATTENDEES_MIN = 1
+ATTENDEES_MAX = 100_000
+NOTES_MAX_LENGTH = 2000
 
 
 class ValidationError(ValueError):
@@ -171,3 +181,50 @@ def validate_amount(value: str, field_name: str) -> Decimal:
             f"Le champ « {field_name} » ne doit pas dépasser 99 999 999,99."
         )
     return amount.quantize(Decimal("0.01"))
+
+
+def validate_datetime(value: str, field_name: str) -> datetime:
+    """Convertit une date saisie au format JJ/MM/AAAA HH:MM, à l'heure de Paris.
+
+    Lève ValidationError si la date est mal écrite ou n'existe pas.
+    """
+    try:
+        naive = datetime.strptime(value.strip(), DATETIME_FORMAT)
+    except ValueError:
+        raise ValidationError(
+            f"Le champ « {field_name} » doit être au format JJ/MM/AAAA HH:MM."
+        ) from None
+    return naive.replace(tzinfo=PARIS)
+
+
+def validate_attendees(value: str) -> int:
+    """Vérifie un nombre de participants : un entier entre 1 et 100 000."""
+    try:
+        attendees = int(value.strip())
+    except ValueError:
+        attendees = 0
+    if not ATTENDEES_MIN <= attendees <= ATTENDEES_MAX:
+        raise ValidationError(
+            "Le nombre de participants doit être un entier entre 1 et 100 000."
+        )
+    return attendees
+
+
+def validate_location(value: str) -> str:
+    """Vérifie un lieu (obligatoire, 255 caractères au maximum)."""
+    return validate_required_text(value, "lieu", 255)
+
+
+def validate_notes(value: str) -> Optional[str]:
+    """Nettoie des notes facultatives ; une saisie vide donne None.
+
+    Lève ValidationError si les notes dépassent 2 000 caractères.
+    """
+    notes = value.strip()
+    if not notes:
+        return None
+    if len(notes) > NOTES_MAX_LENGTH:
+        raise ValidationError(
+            f"Les notes ne doivent pas dépasser {NOTES_MAX_LENGTH} caractères."
+        )
+    return notes
