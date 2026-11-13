@@ -25,9 +25,11 @@ PERMISSIONS = {
     # Contrats : gestion (tous), commerciaux (ceux de leurs clients)
     "create_contract": frozenset({MANAGEMENT}),
     "update_contract": frozenset({MANAGEMENT, SALES}),
-    # Événements : commerciaux (création), gestion et support (modification)
+    # Événements : commerciaux (création), gestion (attribution d'un support),
+    # support (modification de ses propres événements)
     "create_event": frozenset({SALES}),
-    "update_event": frozenset({MANAGEMENT, SUPPORT}),
+    "assign_support": frozenset({MANAGEMENT}),
+    "update_event": frozenset({SUPPORT}),
 }
 
 

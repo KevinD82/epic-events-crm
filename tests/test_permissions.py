@@ -25,7 +25,8 @@ EXPECTED = {
     "create_contract": {"gestion"},
     "update_contract": {"gestion", "commercial"},
     "create_event": {"commercial"},
-    "update_event": {"gestion", "support"},
+    "assign_support": {"gestion"},
+    "update_event": {"support"},
 }
 DEPARTMENTS = ("gestion", "commercial", "support")
 
@@ -60,3 +61,5 @@ def test_require_permission_allows_authorized_employee():
 def test_require_permission_blocks_unauthorized_employee():
     with pytest.raises(PermissionDeniedError, match="non autorisée"):
         require_permission(_employee("support"), "create_employee")
+
+

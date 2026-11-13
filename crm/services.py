@@ -653,3 +653,51 @@ def create_event(
     repositories.add(session, event)
     session.commit()
     return event
+
+
+def get_event_to_assign(
+    session: Session, current_employee: Employee, event_id: int
+) -> Event:
+    """Retourne l'événement auquel attribuer un support (réservé à la gestion).
+
+    Lève PermissionDeniedError si l'action est interdite,
+    et NotFoundError si l'événement n'existe pas.
+    """
+    require_permission(current_employee, "assign_support")
+    event = repositories.get_event_by_id(session, event_id)
+    if event is None:
+        raise NotFoundError("Événement introuvable.")
+    return event
+
+
+def list_support_employees(
+    session: Session, current_employee: Employee
+) -> list[Employee]:
+    """Retourne les collaborateurs du support, à qui confier un événement."""
+    require_permission(current_employee, "assign_support")
+    return repositories.get_employees_by_department(session, SUPPORT)
+
+
+def _get_support_employee(session: Session, employee_id: int) -> Employee:
+    """Retourne le collaborateur ayant cet identifiant, s'il fait partie du support."""
+    employee = repositories.get_employee_by_id(session, employee_id)
+    if employee is None or employee.department.name != SUPPORT:
+        raise ValidationError(
+            "Choisissez l'identifiant d'un collaborateur du support de la liste."
+        )
+    return employee
+
+
+def check_support_contact(session: Session, value: str) -> Employee:
+    """Valide un identifiant saisi et retourne le collaborateur du support."""
+    return _get_support_employee(session, validate_id(value))
+
+
+def assign_support(
+    session: Session, current_employee: Employee, event_id: int, support_contact_id: int
+) -> Event:
+    """Attribue (ou change) le collaborateur du support d'un événement (gestion)."""
+    event = get_event_to_assign(session, current_employee, event_id)
+    event.support_contact = _get_support_employee(session, support_contact_id)
+    session.commit()
+    return event

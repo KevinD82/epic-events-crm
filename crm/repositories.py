@@ -109,3 +109,8 @@ def get_employees_by_department(session: Session, department_name: str) -> list[
 def get_contract_by_id(session: Session, contract_id: int) -> Optional[Contract]:
     """Retourne le contrat ayant cet identifiant, ou None s'il n'existe pas."""
     return session.get(Contract, contract_id)
+
+
+def get_event_by_id(session: Session, event_id: int) -> Optional[Event]:
+    """Retourne l'événement ayant cet identifiant, ou None s'il n'existe pas."""
+    return session.get(Event, event_id)
