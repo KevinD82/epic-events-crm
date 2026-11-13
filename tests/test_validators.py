@@ -14,6 +14,7 @@ from crm.validators import (
     validate_company_name,
     validate_datetime,
     validate_email,
+    validate_event_name,
     validate_full_name,
     validate_id,
     validate_location,
@@ -205,3 +206,9 @@ def test_validate_notes_are_optional_and_cleaned(value, expected):
 def test_validate_notes_rejects_too_long_text():
     with pytest.raises(ValidationError, match="2000"):
         validate_notes("a" * 2001)
+
+
+@pytest.mark.parametrize("value", ["   ", "a" * 151])
+def test_validate_event_name_refuses_empty_or_too_long_names(value):
+    with pytest.raises(ValidationError, match="nom de l'événement"):
+        validate_event_name(value)

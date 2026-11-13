@@ -1,5 +1,6 @@
 """Logique métier : vérifie les droits avant d'accéder aux données (couche Service)."""
 
+from datetime import datetime
 from decimal import Decimal
 from typing import Optional
 
@@ -16,14 +17,20 @@ from crm.permissions import (
 )
 from crm.security import hash_password
 from crm.validators import (
+    PARIS,
     ValidationError,
     validate_amount,
+    validate_attendees,
     validate_choice,
     validate_company_name,
+    validate_datetime,
     validate_email,
     validate_employee_number,
+    validate_event_name,
     validate_full_name,
     validate_id,
+    validate_location,
+    validate_notes,
     validate_password,
     validate_phone,
 )
@@ -550,3 +557,99 @@ def update_contract(
     contract.is_signed = new_signed
     session.commit()
     return contract
+
+
+def _get_event_contract(
+    session: Session, current_employee: Employee, contract_id: int
+) -> Contract:
+    """Retourne le contrat, si le commercial connecté peut y rattacher un événement.
+
+    Le contrat doit appartenir à l'un de ses clients, être signé et ne pas
+    déjà avoir d'événement. Lève ValidationError sinon.
+    """
+    contract = repositories.get_contract_by_id(session, contract_id)
+    if contract is None:
+        raise ValidationError("Contrat introuvable.")
+    if contract.client.sales_contact_id != current_employee.id:
+        raise ValidationError("Ce contrat n'appartient pas à l'un de vos clients.")
+    if not contract.is_signed:
+        raise ValidationError("Ce contrat n'est pas encore signé.")
+    if contract.event is not None:
+        raise ValidationError("Ce contrat a déjà un événement.")
+    return contract
+
+
+def check_event_contract(
+    session: Session, current_employee: Employee, value: str
+) -> Contract:
+    """Valide un identifiant de contrat saisi et retourne le contrat correspondant."""
+    return _get_event_contract(session, current_employee, validate_id(value))
+
+
+def list_contracts_awaiting_event(
+    session: Session, current_employee: Employee
+) -> list[Contract]:
+    """Retourne les contrats signés et sans événement des clients du commercial."""
+    require_permission(current_employee, "create_event")
+    return [
+        contract
+        for contract in repositories.get_all_contracts(session)
+        if contract.client.sales_contact_id == current_employee.id
+        and contract.is_signed
+        and contract.event is None
+    ]
+
+
+def check_start_date(value: str) -> datetime:
+    """Valide une date de début saisie : elle doit être dans le futur."""
+    start_date = validate_datetime(value, "date de début")
+    if start_date <= datetime.now(PARIS):
+        raise ValidationError("La date de début doit être dans le futur.")
+    return start_date
+
+
+def check_end_date(value: str, start_date: datetime) -> datetime:
+    """Valide une date de fin saisie : elle ne peut pas précéder la date de début."""
+    end_date = validate_datetime(value, "date de fin")
+    if end_date < start_date:
+        raise ValidationError(
+            "La date de fin ne peut pas précéder la date de début."
+        )
+    return end_date
+
+
+def create_event(
+    session: Session,
+    current_employee: Employee,
+    *,
+    contract_id: int,
+    name: str,
+    start_date: str,
+    end_date: str,
+    location: str,
+    attendees: str,
+    notes: Optional[str] = None,
+) -> Event:
+    """Crée un événement pour un contrat signé d'un client du commercial connecté.
+
+    L'événement est créé sans support : la gestion l'attribuera ensuite.
+    Lève PermissionDeniedError si l'employé n'est pas commercial,
+    et ValidationError si le contrat ou une donnée saisie est refusé.
+    """
+    require_permission(current_employee, "create_event")
+    contract = _get_event_contract(session, current_employee, contract_id)
+    start = check_start_date(start_date)
+
+    event = Event(
+        contract=contract,
+        name=validate_event_name(name),
+        start_date=start,
+        end_date=check_end_date(end_date, start),
+        location=validate_location(location),
+        attendees=validate_attendees(attendees),
+        notes=None if notes is None else validate_notes(notes),
+        support_contact=None,
+    )
+    repositories.add(session, event)
+    session.commit()
+    return event

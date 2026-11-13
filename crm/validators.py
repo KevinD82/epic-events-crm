@@ -228,3 +228,8 @@ def validate_notes(value: str) -> Optional[str]:
             f"Les notes ne doivent pas dépasser {NOTES_MAX_LENGTH} caractères."
         )
     return notes
+
+
+def validate_event_name(value: str) -> str:
+    """Vérifie un nom d'événement (obligatoire, 150 caractères au maximum)."""
+    return validate_required_text(value, "nom de l'événement", 150)
