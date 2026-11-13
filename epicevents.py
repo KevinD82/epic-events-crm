@@ -445,6 +445,36 @@ def create_event() -> None:
         print(f"Événement {event.name} créé (identifiant {event.id}).")
 
 
+def assign_support(event_id: str) -> None:
+    """Attribue un collaborateur du support à un événement (gestion)."""
+    with SessionLocal() as session:
+        current_employee = require_authentication(session)
+        identifier = validate_id(event_id)
+        event = services.get_event_to_assign(session, current_employee, identifier)
+        support = event.support_contact
+        support_name = support.full_name if support else "non assigné"
+        print(f"Événement {event.name} (client : {event.client.full_name})")
+        print(f"Support actuel : {support_name}")
+
+        support_employees = services.list_support_employees(session, current_employee)
+        if not support_employees:
+            print("Aucun collaborateur dans le département support.")
+            return
+        print("Collaborateurs du support :")
+        for employee in support_employees:
+            print(f"  n°{employee.id} | {employee.full_name}")
+
+        new_support = prompt_field(
+            "Identifiant du collaborateur du support",
+            lambda value: services.check_support_contact(session, value),
+        )
+        updated = services.assign_support(
+            session, current_employee, identifier, new_support.id
+        )
+        support_name = updated.support_contact.full_name
+        print(f"Événement {updated.name} confié à {support_name}.")
+
+
 COMMANDS = {
     "login": (login, ()),
     "logout": (logout, ()),
@@ -462,6 +492,7 @@ COMMANDS = {
     "create-contract": (create_contract, ()),
     "update-contract": (update_contract, ("id",)),
     "create-event": (create_event, ()),
+    "assign-support": (assign_support, ("id",)),
 }
 
 EXPECTED_ERRORS = (
