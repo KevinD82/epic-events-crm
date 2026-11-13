@@ -19,16 +19,20 @@ from crm.database import SessionLocal
 from crm.permissions import ALL_DEPARTMENTS, PermissionDeniedError, require_permission
 from crm.prompts import prompt_field, prompt_optional_field, prompt_password
 from crm.validators import (
+    DATETIME_FORMAT,
     ValidationError,
     validate_amount,
+    validate_attendees,
     validate_choice,
     validate_company_name,
+    validate_event_name,
     validate_full_name,
     validate_id,
+    validate_location,
+    validate_notes,
     validate_phone,
 )
 
-DATE_FORMAT = "%d/%m/%Y %H:%M"
 DEPARTMENT_CHOICES = ", ".join(sorted(ALL_DEPARTMENTS))
 
 
@@ -104,11 +108,11 @@ def events() -> None:
         if not all_events:
             print("Aucun événement.")
         for event in all_events:
-            start = event.start_date.astimezone().strftime(DATE_FORMAT)
-            end = event.end_date.astimezone().strftime(DATE_FORMAT)
+            start = event.start_date.astimezone().strftime(DATETIME_FORMAT)
+            end = event.end_date.astimezone().strftime(DATETIME_FORMAT)
             support = event.support_contact
             support_name = support.full_name if support else "non assigné"
-            print(f"{event.name} | client : {event.client.full_name}")
+            print(f"n°{event.id} | {event.name} | client : {event.client.full_name}")
             print(f"    du {start} au {end} | {event.location}")
             print(f"    {event.attendees} participants | support : {support_name}")
 
@@ -199,7 +203,7 @@ def update_employee(employee_id: str) -> None:
                 _validate_department,
             )
 
-            updated, moved_clients, freed_events = services.update_employee(
+        updated, moved_clients, freed_events = services.update_employee(
             session,
             current_employee,
             identifier,
@@ -393,6 +397,54 @@ def update_contract(contract_id: str) -> None:
         status = "signé" if updated.is_signed else "non signé"
         print(f"Contrat n°{updated.id} modifié ({status}).")
 
+
+def create_event() -> None:
+    """Crée un événement pour un contrat signé d'un client du commercial connecté."""
+    with SessionLocal() as session:
+        current_employee = require_authentication(session)
+        awaiting = services.list_contracts_awaiting_event(session, current_employee)
+        if not awaiting:
+            print("Aucun contrat signé sans événement parmi vos clients.")
+            return
+        print("Contrats signés sans événement :")
+        for contract in awaiting:
+            print(f"  n°{contract.id} | {contract.client.full_name}")
+
+        contract = prompt_field(
+            "Identifiant du contrat",
+            lambda value: services.check_event_contract(
+                session, current_employee, value
+            ),
+        )
+        name = prompt_field("Nom de l'événement", validate_event_name)
+        start = prompt_field(
+            "Date de début (JJ/MM/AAAA HH:MM)", services.check_start_date
+        )
+        end = prompt_field(
+            "Date de fin (JJ/MM/AAAA HH:MM)",
+            lambda value: services.check_end_date(value, start),
+        )
+        location = prompt_field("Lieu", validate_location)
+        attendees = prompt_field(
+            "Nombre de participants",
+            lambda value: str(validate_attendees(value)),
+        )
+        notes = prompt_field("Notes (facultatif, Entrée pour passer)", validate_notes)
+
+        event = services.create_event(
+            session,
+            current_employee,
+            contract_id=contract.id,
+            name=name,
+            start_date=start.strftime(DATETIME_FORMAT),
+            end_date=end.strftime(DATETIME_FORMAT),
+            location=location,
+            attendees=attendees,
+            notes=notes,
+        )
+        print(f"Événement {event.name} créé (identifiant {event.id}).")
+
+
 COMMANDS = {
     "login": (login, ()),
     "logout": (logout, ()),
@@ -409,6 +461,7 @@ COMMANDS = {
     "reassign-client": (reassign_client, ("id",)),
     "create-contract": (create_contract, ()),
     "update-contract": (update_contract, ("id",)),
+    "create-event": (create_event, ()),
 }
 
 EXPECTED_ERRORS = (
