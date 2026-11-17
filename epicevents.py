@@ -25,6 +25,7 @@ from crm.validators import (
     validate_attendees,
     validate_choice,
     validate_company_name,
+    validate_datetime,
     validate_event_name,
     validate_full_name,
     validate_id,
@@ -475,6 +476,70 @@ def assign_support(event_id: str) -> None:
         print(f"Événement {updated.name} confié à {support_name}.")
 
 
+def update_event(event_id: str) -> None:
+    """Modifie un événement attribué au support connecté."""
+    with SessionLocal() as session:
+        current_employee = require_authentication(session)
+        identifier = validate_id(event_id)
+
+        event = services.get_event_to_update(
+            session, current_employee, identifier
+        )
+
+        print(f"Modification de l'événement n°{event.id}")
+        print("(laisser vide pour conserver la valeur actuelle)")
+
+        name = prompt_optional_field(
+            "Nom", event.name, validate_event_name
+        )
+
+        start_date = prompt_optional_field(
+            "Date de début (JJ/MM/AAAA HH:MM)",
+            event.start_date.strftime(DATETIME_FORMAT),
+            lambda value: services.check_start_date(value).strftime(
+                DATETIME_FORMAT
+            ),
+        )
+
+        end_date = prompt_optional_field(
+            "Date de fin (JJ/MM/AAAA HH:MM)",
+            event.end_date.strftime(DATETIME_FORMAT),
+            lambda value: validate_datetime(
+                value, "date de fin"
+            ).strftime(DATETIME_FORMAT),
+        )
+
+        location = prompt_optional_field(
+            "Lieu", event.location, validate_location
+        )
+
+        attendees = prompt_optional_field(
+            "Nombre de participants",
+            str(event.attendees),
+            lambda value: str(validate_attendees(value)),
+        )
+
+        notes = prompt_optional_field(
+            "Notes (tapez - pour effacer)",
+            event.notes or "aucune",
+            lambda value: "-" if value.strip() == "-" else validate_notes(value),
+        )
+
+        updated = services.update_event(
+            session,
+            current_employee,
+            identifier,
+            name=name,
+            start_date=start_date,
+            end_date=end_date,
+            location=location,
+            attendees=attendees,
+            notes=notes,
+        )
+
+        print(f"Événement n°{updated.id} modifié.")
+
+
 COMMANDS = {
     "login": (login, ()),
     "logout": (logout, ()),
@@ -493,6 +558,7 @@ COMMANDS = {
     "update-contract": (update_contract, ("id",)),
     "create-event": (create_event, ()),
     "assign-support": (assign_support, ("id",)),
+    "update-event": (update_event, ("id",)),
 }
 
 EXPECTED_ERRORS = (

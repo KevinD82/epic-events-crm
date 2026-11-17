@@ -701,3 +701,92 @@ def assign_support(
     event.support_contact = _get_support_employee(session, support_contact_id)
     session.commit()
     return event
+
+
+def update_event(
+    session: Session,
+    current_employee: Employee,
+    event_id: int,
+    *,
+    name: Optional[str] = None,
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    location: Optional[str] = None,
+    attendees: Optional[str] = None,
+    notes: Optional[str] = None,
+) -> Event:
+    """Modifie un événement attribué au support connecté.
+
+    None conserve la valeur actuelle.
+    Pour les notes, "-" permet de les effacer.
+    Toutes les valeurs sont validées avant modification.
+    """
+    event = get_event_to_update(session, current_employee, event_id)
+
+    new_name = (
+        event.name if name is None else validate_event_name(name)
+    )
+
+    new_start = (
+        event.start_date
+        if start_date is None
+        else check_start_date(start_date)
+    )
+
+    new_end = (
+        event.end_date
+        if end_date is None
+        else validate_datetime(end_date, "date de fin")
+    )
+
+    if new_end < new_start:
+        raise ValidationError(
+            "La date de fin ne peut pas précéder la date de début."
+        )
+
+    new_location = (
+        event.location
+        if location is None
+        else validate_location(location)
+    )
+
+    new_attendees = (
+        event.attendees
+        if attendees is None
+        else validate_attendees(attendees)
+    )
+
+    new_notes = event.notes
+    if notes is not None:
+        new_notes = (
+            None if notes.strip() == "-"
+            else validate_notes(notes)
+        )
+
+    event.name = new_name
+    event.start_date = new_start
+    event.end_date = new_end
+    event.location = new_location
+    event.attendees = new_attendees
+    event.notes = new_notes
+
+    session.commit()
+    return event
+
+
+def get_event_to_update(
+    session: Session, current_employee: Employee, event_id: int
+) -> Event:
+    """Retourne un événement si le support connecté peut le modifier."""
+    require_permission(current_employee, "update_event")
+
+    event = repositories.get_event_by_id(session, event_id)
+    if event is None:
+        raise NotFoundError("Événement introuvable.")
+
+    if event.support_contact_id != current_employee.id:
+        raise PermissionDeniedError(
+            "Vous ne pouvez modifier que vos propres événements."
+        )
+
+    return event
