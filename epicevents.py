@@ -6,6 +6,9 @@ Usage : python epicevents.py <commande> [arguments]
 import sys
 from getpass import getpass
 
+from rich.console import Console
+from rich.table import Table
+
 from crm import services
 from crm.auth import (
     AuthenticationError,
@@ -33,6 +36,8 @@ from crm.validators import (
     validate_notes,
     validate_phone,
 )
+
+console = Console()
 
 DEPARTMENT_CHOICES = ", ".join(sorted(ALL_DEPARTMENTS))
 
@@ -98,55 +103,154 @@ def clients() -> None:
     with SessionLocal() as session:
         employee = require_authentication(session)
         all_clients = services.list_clients(session, employee)
+
         if not all_clients:
-            print("Aucun client.")
+            console.print("Aucun client.")
+            return
+
+        table = Table(title="Liste des clients")
+
+        table.add_column("N°")
+        table.add_column("Nom")
+        table.add_column("Entreprise")
+        table.add_column("Email")
+        table.add_column("Téléphone")
+        table.add_column("Commercial")
+
         for client in all_clients:
-            sales = client.sales_contact.full_name
-            name = client.full_name
-            print(f"n°{client.id} | {name} | {client.company_name} | {client.email}")
-            print(f"    {client.phone} | commercial : {sales}")
+            table.add_row(
+                str(client.id),
+                client.full_name,
+                client.company_name,
+                client.email,
+                client.phone,
+                client.sales_contact.full_name,
+            )
+
+        console.print(table)
 
 
-def contracts() -> None:
+def contracts(unsigned: bool = False, unpaid: bool = False) -> None:
     """Affiche tous les contrats."""
     with SessionLocal() as session:
         employee = require_authentication(session)
         all_contracts = services.list_contracts(session, employee)
+
+        if unsigned:
+            all_contracts = [c for c in all_contracts if not c.is_signed]
+        if unpaid:
+            all_contracts = [c for c in all_contracts if c.remaining_amount > 0]
+
         if not all_contracts:
-            print("Aucun contrat.")
+            console.print("Aucun contrat.")
+            return
+
+        table = Table(title="Liste des contrats")
+
+        table.add_column("N°")
+        table.add_column("Client")
+        table.add_column("Statut")
+        table.add_column("Total")
+        table.add_column("Reste dû")
+        table.add_column("Commercial")
+
         for contract in all_contracts:
-            status = "signé" if contract.is_signed else "non signé"
-            total, remaining = contract.total_amount, contract.remaining_amount
-            sales = contract.sales_contact.full_name
-            print(f"Contrat n°{contract.id} | {contract.client.full_name} | {status}")
-            print(f"    total {total} €, reste dû {remaining} € | commercial : {sales}")
+            status = "Signé" if contract.is_signed else "Non signé"
+
+            table.add_row(
+                str(contract.id),
+                contract.client.full_name,
+                status,
+                f"{contract.total_amount} €",
+                f"{contract.remaining_amount} €",
+                contract.sales_contact.full_name,
+            )
+
+        console.print(table)
 
 
-def events() -> None:
+def events(unassigned: bool = False, mine: bool = False) -> None:
     """Affiche tous les événements."""
     with SessionLocal() as session:
         employee = require_authentication(session)
         all_events = services.list_events(session, employee)
+
+        if unassigned:
+            # Seule la gestion peut rechercher les événements à attribuer.
+            require_permission(employee, "assign_support")
+            all_events = [e for e in all_events if e.support_contact is None]
+        if mine:
+            # Seul le support peut consulter le filtre de ses affectations.
+            require_permission(employee, "update_event")
+            all_events = [
+                e for e in all_events
+                if e.support_contact is not None and e.support_contact.id == employee.id
+            ]
+
         if not all_events:
-            print("Aucun événement.")
+            console.print("Aucun événement.")
+            return
+
+        table = Table(title="Liste des événements")
+
+        table.add_column("N°")
+        table.add_column("Événement")
+        table.add_column("Client")
+        table.add_column("Début")
+        table.add_column("Fin")
+        table.add_column("Lieu")
+        table.add_column("Participants")
+        table.add_column("Support")
+
         for event in all_events:
             start = event.start_date.astimezone().strftime(DATETIME_FORMAT)
             end = event.end_date.astimezone().strftime(DATETIME_FORMAT)
+
             support = event.support_contact
-            support_name = support.full_name if support else "non assigné"
-            print(f"n°{event.id} | {event.name} | client : {event.client.full_name}")
-            print(f"    du {start} au {end} | {event.location}")
-            print(f"    {event.attendees} participants | support : {support_name}")
+            support_name = support.full_name if support else "Non assigné"
+
+            table.add_row(
+                str(event.id),
+                event.name,
+                event.client.full_name,
+                start,
+                end,
+                event.location,
+                str(event.attendees),
+                support_name,
+            )
+
+        console.print(table)
 
 
 def employees() -> None:
     """Affiche tous les collaborateurs (réservé à la gestion)."""
     with SessionLocal() as session:
         current_employee = require_authentication(session)
-        for employee in services.list_employees(session, current_employee):
-            department = employee.department.name
-            print(f"n°{employee.id} | {employee.employee_number} | {employee.full_name}")
-            print(f"    {employee.email} | {department}")
+        all_employees = services.list_employees(session, current_employee)
+
+        if not all_employees:
+            console.print("Aucun collaborateur.")
+            return
+
+        table = Table(title="Liste des collaborateurs")
+
+        table.add_column("N°")
+        table.add_column("Matricule")
+        table.add_column("Nom")
+        table.add_column("Email")
+        table.add_column("Département")
+
+        for employee in all_employees:
+            table.add_row(
+                str(employee.id),
+                employee.employee_number,
+                employee.full_name,
+                employee.email,
+                employee.department.name,
+            )
+
+        console.print(table)
 
 
 def create_employee() -> None:
@@ -608,24 +712,53 @@ def print_usage() -> None:
     print("Usage : python epicevents.py <commande> [arguments]")
     print("Commandes disponibles :")
     for name, (_, arguments) in COMMANDS.items():
-        print("  " + " ".join([name] + [f"<{argument}>" for argument in arguments]))
+        suffix = ""
+        if name == "contracts":
+            suffix = " [--unsigned | --unpaid]"
+        elif name == "events":
+            suffix = " [--unassigned | --mine]"
+        print("  " + " ".join([name] + [f"<{argument}>" for argument in arguments]) + suffix)
+
+
+# Options autorisées pour les commandes de consultation.
+FILTER_OPTIONS = {
+    "contracts": {"--unsigned": "unsigned", "--unpaid": "unpaid"},
+    "events": {"--unassigned": "unassigned", "--mine": "mine"},
+}
 
 
 def main(argv: list[str]) -> int:
-    """Lance la commande demandée et retourne le code de sortie du programme."""
+    """Exécute une commande et retourne 0, 1 (erreur) ou 2 (usage incorrect)."""
     if len(argv) < 2 or argv[1] not in COMMANDS:
         print_usage()
         return 2
-    command, arguments = COMMANDS[argv[1]]
+
+    name = argv[1]
+    command, arguments = COMMANDS[name]
     values = argv[2:]
+    filter_name = None
+
+    # Un seul filtre facultatif est autorisé à la fois.
+    if name in FILTER_OPTIONS and len(values) == 1:
+        filter_name = FILTER_OPTIONS[name].get(values[0])
+        if filter_name is not None:
+            values = []
+
     if len(values) != len(arguments):
         print_usage()
         return 2
+
     try:
-        command(*values)
+        if filter_name is not None:
+            command(**{filter_name: True})
+        else:
+            command(*values)
     except EXPECTED_ERRORS as error:
         print(f"Erreur : {error}")
         return 1
+    except (KeyboardInterrupt, EOFError):
+        print("\nOpération annulée.")
+        return 130
     return 0
 
 
