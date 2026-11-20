@@ -1,4 +1,4 @@
-"""Vérifie que chaque test dispose d'une base de test vide et isolée."""
+"""Tests d'intégration de l'isolation des bases de données de test."""
 
 from sqlalchemy import func, select
 

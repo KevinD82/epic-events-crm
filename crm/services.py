@@ -15,7 +15,7 @@ from crm.permissions import (
     PermissionDeniedError,
     require_permission,
 )
-from crm.security import hash_password
+from crm.security import hash_password, verify_password
 from crm.validators import (
     PARIS,
     ValidationError,
@@ -790,3 +790,26 @@ def get_event_to_update(
         )
 
     return event
+
+
+def change_password(
+    session: Session,
+    current_employee: Employee,
+    current_password: str,
+    new_password: str,
+) -> None:
+    """Permet au collaborateur connecté de changer son mot de passe."""
+    if not verify_password(
+        current_employee.password_hash, current_password
+    ):
+        raise ValidationError("Mot de passe actuel incorrect.")
+
+    validate_password(new_password)
+
+    if verify_password(current_employee.password_hash, new_password):
+        raise ValidationError(
+            "Le nouveau mot de passe doit être différent de l'ancien."
+        )
+
+    current_employee.password_hash = hash_password(new_password)
+    session.commit()

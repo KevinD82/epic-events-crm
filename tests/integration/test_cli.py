@@ -1,4 +1,4 @@
-"""Tests de la répartition des commandes (epicevents.py)."""
+"""Tests d'intégration des commandes du CRM (epicevents.py)."""
 
 import pytest
 

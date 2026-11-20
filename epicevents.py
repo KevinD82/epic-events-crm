@@ -72,6 +72,24 @@ def whoami() -> None:
         print(f"{employee.full_name} ({employee.email}), département {department}.")
 
 
+def change_password() -> None:
+    """Permet au collaborateur connecté de changer son mot de passe."""
+    with SessionLocal() as session:
+        employee = require_authentication(session)
+
+        current_password = getpass("Mot de passe actuel : ")
+        new_password = prompt_password()
+
+        services.change_password(
+            session,
+            employee,
+            current_password,
+            new_password,
+        )
+
+        print("Mot de passe modifié avec succès.")
+
+
 def clients() -> None:
     """Affiche tous les clients."""
     with SessionLocal() as session:
@@ -543,6 +561,7 @@ def update_event(event_id: str) -> None:
 COMMANDS = {
     "login": (login, ()),
     "logout": (logout, ()),
+    "change-password": (change_password, ()),
     "whoami": (whoami, ()),
     "clients": (clients, ()),
     "contracts": (contracts, ()),
