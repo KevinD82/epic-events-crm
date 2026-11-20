@@ -19,6 +19,7 @@ EXPECTED = {
     "create_employee": {"gestion"},
     "update_employee": {"gestion"},
     "delete_employee": {"gestion"},
+    "reset_password": {"gestion"},
     "create_client": {"commercial"},
     "update_client": {"commercial"},
     "reassign_client": {"gestion"},

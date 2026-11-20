@@ -50,12 +50,12 @@ def test_get_current_employee_returns_logged_in_employee(
     db_session, make_employee, token_file
 ):
     employee = make_employee("support", "S001")
-    save_token(create_access_token(employee.id))
+    save_token(create_access_token(employee.id, employee.password_hash))
     assert get_current_employee(db_session) is employee
 
 
 def test_deleted_account_cannot_use_its_token(db_session, token_file):
-    save_token(create_access_token(999999))
+    save_token(create_access_token(999999, "hachage-inconnu"))
     with pytest.raises(AuthenticationError, match="pas connecté"):
         get_current_employee(db_session)
     assert not token_file.exists()
@@ -66,9 +66,36 @@ def test_require_authentication_renews_the_token(
 ):
     employee = make_employee("gestion", "G001")
     monkeypatch.setenv("JWT_EXPIRATION_MINUTES", "1")
-    save_token(create_access_token(employee.id))
+    save_token(create_access_token(employee.id, employee.password_hash))
     assert _token_lifetime(token_file) == 60
 
     monkeypatch.setenv("JWT_EXPIRATION_MINUTES", "5")
     assert require_authentication(db_session) is employee
     assert _token_lifetime(token_file) == 300
+
+def test_temporary_password_blocks_other_commands(
+    db_session, make_employee, token_file
+):
+    employee = make_employee("support", "S001")
+    employee.must_change_password = True
+    db_session.flush()
+    save_token(create_access_token(employee.id, employee.password_hash))
+
+    with pytest.raises(AuthenticationError, match="change-password"):
+        require_authentication(db_session)
+    assert require_authentication(db_session, allow_password_change=True) is employee
+
+
+def test_password_change_invalidates_previous_token(
+    db_session, make_employee, token_file
+):
+    from crm.security import hash_password
+
+    employee = make_employee("support", "S001")
+    save_token(create_access_token(employee.id, employee.password_hash))
+    employee.password_hash = hash_password("NouveauSecret2026!")
+    db_session.flush()
+
+    with pytest.raises(AuthenticationError, match="invalidée"):
+        require_authentication(db_session)
+    assert not token_file.exists()

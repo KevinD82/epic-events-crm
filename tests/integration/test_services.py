@@ -8,17 +8,22 @@ from crm.models import Client, Contract, Department, Employee
 from crm.permissions import PermissionDeniedError
 from crm.services import list_clients, list_contracts, list_employees, list_events
 
-SERVICES = [list_clients, list_contracts, list_events]
-
-
-@pytest.mark.parametrize("service", SERVICES)
-@pytest.mark.parametrize("department", ["gestion", "commercial", "support"])
-def test_every_department_can_read(db_session, make_employee, department, service):
+# Un scénario d'intégration par commande de lecture suffit ici :
+# les 3 x 3 autorisations sont déjà vérifiées dans test_permissions.py.
+@pytest.mark.parametrize(
+    "department, service",
+    [
+        ("gestion", list_clients),
+        ("commercial", list_contracts),
+        ("support", list_events),
+    ],
+)
+def test_department_can_read(db_session, make_employee, department, service):
     employee = make_employee(department, "E001")
     assert service(db_session, employee) == []
 
 
-@pytest.mark.parametrize("service", SERVICES)
+@pytest.mark.parametrize("service", [list_clients, list_contracts, list_events])
 def test_department_without_read_permission_is_refused(db_session, service):
     intern = Employee(department=Department(name="stagiaire"))
     with pytest.raises(PermissionDeniedError):

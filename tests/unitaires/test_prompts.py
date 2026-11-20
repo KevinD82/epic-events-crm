@@ -7,7 +7,7 @@ from crm.validators import validate_email
 def _answers(*values):
     """Fausse fonction de saisie qui renvoie les réponses données, dans l'ordre."""
     iterator = iter(values)
-    return lambda _prompt="": next(iterator)
+    return lambda _prompt="", **kwargs: next(iterator)
 
 
 def test_prompt_field_asks_again_until_valid(monkeypatch, capsys):

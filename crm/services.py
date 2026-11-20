@@ -1,5 +1,6 @@
 """Logique métier : vérifie les droits avant d'accéder aux données (couche Service)."""
 
+import secrets
 from datetime import datetime
 from decimal import Decimal
 from typing import Optional
@@ -209,20 +210,17 @@ def update_employee(
     """
     employee = get_employee_to_update(session, current_employee, employee_id)
 
-    new_number = employee.employee_number
-    if employee_number is not None:
-        new_number = check_employee_number_available(
-            session, employee_number, exclude_id=employee.id
-        )
-    new_name = employee.full_name
-    if full_name is not None:
-        new_name = validate_full_name(full_name)
-    new_email = employee.email
-    if email is not None:
-        new_email = check_employee_email_available(session, email, exclude_id=employee.id)
-    new_department = employee.department
-    if department_name is not None:
-        new_department = _get_department(session, department_name)
+    # Les champs fournis sont validés avant tout changement en base.
+    new_number = employee.employee_number if employee_number is None else (
+        check_employee_number_available(session, employee_number, exclude_id=employee.id)
+    )
+    new_name = employee.full_name if full_name is None else validate_full_name(full_name)
+    new_email = employee.email if email is None else (
+        check_employee_email_available(session, email, exclude_id=employee.id)
+    )
+    new_department = employee.department if department_name is None else (
+        _get_department(session, department_name)
+    )
 
     if employee.id == current_employee.id and new_department is not employee.department:
         raise PermissionDeniedError("Vous ne pouvez pas modifier votre propre département.")
@@ -723,45 +721,23 @@ def update_event(
     """
     event = get_event_to_update(session, current_employee, event_id)
 
-    new_name = (
-        event.name if name is None else validate_event_name(name)
-    )
-
-    new_start = (
-        event.start_date
-        if start_date is None
-        else check_start_date(start_date)
-    )
-
+    # On valide d'abord toutes les valeurs, avant de modifier l'événement.
+    new_name = event.name if name is None else validate_event_name(name)
+    new_start = event.start_date if start_date is None else check_start_date(start_date)
     new_end = (
-        event.end_date
-        if end_date is None
+        event.end_date if end_date is None
         else validate_datetime(end_date, "date de fin")
     )
-
     if new_end < new_start:
-        raise ValidationError(
-            "La date de fin ne peut pas précéder la date de début."
-        )
+        raise ValidationError("La date de fin ne peut pas précéder la date de début.")
 
-    new_location = (
-        event.location
-        if location is None
-        else validate_location(location)
-    )
-
+    new_location = event.location if location is None else validate_location(location)
     new_attendees = (
-        event.attendees
-        if attendees is None
-        else validate_attendees(attendees)
+        event.attendees if attendees is None else validate_attendees(attendees)
     )
-
     new_notes = event.notes
     if notes is not None:
-        new_notes = (
-            None if notes.strip() == "-"
-            else validate_notes(notes)
-        )
+        new_notes = None if notes.strip() == "-" else validate_notes(notes)
 
     event.name = new_name
     event.start_date = new_start
@@ -799,9 +775,7 @@ def change_password(
     new_password: str,
 ) -> None:
     """Permet au collaborateur connecté de changer son mot de passe."""
-    if not verify_password(
-        current_employee.password_hash, current_password
-    ):
+    if not verify_password(current_employee.password_hash, current_password):
         raise ValidationError("Mot de passe actuel incorrect.")
 
     validate_password(new_password)
@@ -812,4 +786,38 @@ def change_password(
         )
 
     current_employee.password_hash = hash_password(new_password)
+    current_employee.must_change_password = False
     session.commit()
+
+
+def reset_password(
+    session: Session,
+    current_employee: Employee,
+    employee_id: int,
+) -> str:
+    """Réinitialise le mot de passe d'un collaborateur (gestion uniquement)."""
+    require_permission(current_employee, "reset_password")
+
+    employee = repositories.get_employee_by_id(session, employee_id)
+
+    if employee is None:
+        raise NotFoundError("Collaborateur introuvable.")
+
+    if employee.employee_number == PLACEHOLDER_NUMBER:
+        raise PermissionDeniedError(
+            "Le collaborateur temporaire ne peut pas être réinitialisé."
+        )
+
+    if employee.id == current_employee.id:
+        raise PermissionDeniedError(
+            "Vous ne pouvez pas réinitialiser votre propre mot de passe."
+        )
+
+    temporary_password = secrets.token_urlsafe(24)
+
+    employee.password_hash = hash_password(temporary_password)
+    employee.must_change_password = True
+
+    session.commit()
+
+    return temporary_password

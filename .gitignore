@@ -12,5 +12,10 @@ __pycache__/
 .coverage
 htmlcov/
 
+# Sauvegardes PostgreSQL et caches de linter
+sauvegardes/
+*.backup
+.ruff_cache/
+
 # Cache de pytest
 .pytest_cache/

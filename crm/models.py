@@ -43,6 +43,9 @@ class Employee(Base):
     full_name: Mapped[str] = mapped_column(String(100))
     email: Mapped[str] = mapped_column(String(255), unique=True)
     password_hash: Mapped[str] = mapped_column(String(255))
+    must_change_password: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
     department_id: Mapped[int] = mapped_column(ForeignKey("department.id"))
 
     department: Mapped["Department"] = relationship(back_populates="employees")

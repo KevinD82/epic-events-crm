@@ -1,5 +1,6 @@
 """Création et vérification des jetons JWT (authentification persistante)."""
 
+import hashlib
 import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -41,11 +42,12 @@ def _get_expiration() -> timedelta:
     return timedelta(minutes=float(minutes))
 
 
-def create_access_token(employee_id: int) -> str:
-    """Fabrique un jeton signé qui identifie l'employé jusqu'à son expiration."""
+def create_access_token(employee_id: int, password_hash: str) -> str:
+    """Fabrique un jeton lié au mot de passe actuel du collaborateur."""
     now = datetime.now(timezone.utc)
     payload = {
         "sub": str(employee_id),
+        "pwd": hashlib.sha256(password_hash.encode("utf-8")).hexdigest(),
         "iat": now,
         "exp": now + _get_expiration(),
     }
@@ -113,6 +115,12 @@ def get_current_employee(session: Session) -> Employee:
         raise AuthenticationError(
             "Vous n'êtes pas connecté : utilisez la commande login."
         )
+    # Un changement ou une réinitialisation de mot de passe invalide les anciens JWT.
+    payload = jwt.decode(load_token(), _get_secret_key(), algorithms=[ALGORITHM])
+    expected = hashlib.sha256(employee.password_hash.encode("utf-8")).hexdigest()
+    if payload.get("pwd") != expected:
+        delete_token()
+        raise AuthenticationError("Session invalidée : reconnectez-vous avec login.")
     return employee
 
 
@@ -132,12 +140,18 @@ def authenticate(session: Session, email: str, password: str) -> Employee:
     return employee
 
 
-def require_authentication(session: Session) -> Employee:
-    """Retourne l'employé connecté et renouvelle son jeton (expiration glissante).
+def require_authentication(
+    session: Session, *, allow_password_change: bool = False
+) -> Employee:
+    """Contrôle le JWT et, si nécessaire, exige le changement du mot de passe.
 
     À appeler au début de chaque commande protégée : chaque action réussie
     repousse la déconnexion automatique de JWT_EXPIRATION_MINUTES.
     """
     employee = get_current_employee(session)
-    save_token(create_access_token(employee.id))
+    if employee.must_change_password and not allow_password_change:
+        raise AuthenticationError(
+            "Mot de passe temporaire : lancez change-password avant toute autre commande."
+        )
+    save_token(create_access_token(employee.id, employee.password_hash))
     return employee

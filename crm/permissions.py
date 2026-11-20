@@ -17,6 +17,7 @@ PERMISSIONS = {
     "create_employee": frozenset({MANAGEMENT}),
     "update_employee": frozenset({MANAGEMENT}),
     "delete_employee": frozenset({MANAGEMENT}),
+    "reset_password": frozenset({MANAGEMENT}),
     # Clients : commerciaux (« ses » clients, vérifié à l'étape 6),
     # gestion pour la seule réattribution à un autre commercial
     "create_client": frozenset({SALES}),

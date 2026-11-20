@@ -11,6 +11,7 @@ from epicevents import main
         ["epicevents.py"],
         ["epicevents.py", "commande-inconnue"],
         ["epicevents.py", "whoami", "argument-en-trop"],
+        ["epicevents.py", "reset-password"],
     ],
 )
 def test_wrong_usage_shows_help(argv, capsys):

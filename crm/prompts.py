@@ -21,13 +21,13 @@ def prompt_field(label: str, validator: Callable[[str], T]) -> T:
 def prompt_password() -> str:
     """Demande un mot de passe masqué, deux fois, jusqu'à ce qu'il soit valide."""
     while True:
-        password = getpass("Mot de passe : ")
+        password = getpass("Mot de passe : ", echo_char="*")
         try:
             validate_password(password)
         except ValueError as error:
             print(f"Erreur : {error}")
             continue
-        confirmation = getpass("Confirmez le mot de passe : ")
+        confirmation = getpass("Confirmez le mot de passe : ", echo_char="*")
         if password != confirmation:
             print("Erreur : les deux mots de passe ne correspondent pas.")
             continue

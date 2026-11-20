@@ -50,12 +50,14 @@ def _validate_yes_no(value: str) -> str:
 def login() -> None:
     """Demande les identifiants et connecte l'utilisateur."""
     email = input("Email : ")
-    password = getpass("Mot de passe : ")
+    password = getpass("Mot de passe : ", echo_char="*")
     with SessionLocal() as session:
         employee = authenticate(session, email, password)
-        save_token(create_access_token(employee.id))
+        save_token(create_access_token(employee.id, employee.password_hash))
         department = employee.department.name
         print(f"Connecté en tant que {employee.full_name} ({department}).")
+        if employee.must_change_password:
+            print("Mot de passe temporaire : utilisez immédiatement change-password.")
 
 
 def logout() -> None:
@@ -75,9 +77,9 @@ def whoami() -> None:
 def change_password() -> None:
     """Permet au collaborateur connecté de changer son mot de passe."""
     with SessionLocal() as session:
-        employee = require_authentication(session)
+        employee = require_authentication(session, allow_password_change=True)
 
-        current_password = getpass("Mot de passe actuel : ")
+        current_password = getpass("Mot de passe actuel : ", echo_char="*")
         new_password = prompt_password()
 
         services.change_password(
@@ -86,7 +88,8 @@ def change_password() -> None:
             current_password,
             new_password,
         )
-
+        # Le nouveau mot de passe invalide le JWT précédent : renouvellement ici.
+        save_token(create_access_token(employee.id, employee.password_hash))
         print("Mot de passe modifié avec succès.")
 
 
@@ -558,10 +561,22 @@ def update_event(event_id: str) -> None:
         print(f"Événement n°{updated.id} modifié.")
 
 
+def reset_password(employee_id: str) -> None:
+    """Génère un mot de passe temporaire (réservé à la gestion)."""
+    with SessionLocal() as session:
+        manager = require_authentication(session)
+        identifier = validate_id(employee_id)
+        temporary = services.reset_password(session, manager, identifier)
+        print("Mot de passe temporaire (affiché une seule fois) :", temporary)
+        print("Transmettez-le au collaborateur par un canal sécurisé.")
+        print("Il devra exécuter change-password lors de sa connexion.")
+
+
 COMMANDS = {
     "login": (login, ()),
     "logout": (logout, ()),
     "change-password": (change_password, ()),
+    "reset-password": (reset_password, ("id",)),
     "whoami": (whoami, ()),
     "clients": (clients, ()),
     "contracts": (contracts, ()),

@@ -20,6 +20,7 @@ erDiagram
         string full_name
         string email UK
         string password_hash "haché avec argon2"
+        boolean must_change_password "changement obligatoire après réinitialisation"
         int department_id FK
     }
 

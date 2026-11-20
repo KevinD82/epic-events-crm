@@ -33,24 +33,24 @@ def _in_five_minutes():
 
 
 def test_valid_token_returns_employee_id():
-    assert decode_access_token(create_access_token(42)) == 42
+    assert decode_access_token(create_access_token(42, "hachage-de-test")) == 42
 
 
 def test_token_expires_after_configured_minutes():
-    token = create_access_token(42)
+    token = create_access_token(42, "hachage-de-test")
     payload = jwt.decode(token, TEST_SECRET, algorithms=["HS256"])
     assert payload["exp"] - payload["iat"] == 5 * 60
 
 
 def test_payload_contains_no_sensitive_data():
-    token = create_access_token(42)
+    token = create_access_token(42, "hachage-de-test")
     payload = jwt.decode(token, TEST_SECRET, algorithms=["HS256"])
-    assert set(payload) == {"sub", "iat", "exp"}
+    assert set(payload) == {"sub", "iat", "exp", "pwd"}
 
 
 def test_expired_token_is_rejected(monkeypatch):
     monkeypatch.setenv("JWT_EXPIRATION_MINUTES", "-1")
-    token = create_access_token(42)
+    token = create_access_token(42, "hachage-de-test")
     with pytest.raises(AuthenticationError, match="expirée"):
         decode_access_token(token)
 
@@ -83,7 +83,7 @@ def test_malformed_token_is_rejected():
 def test_missing_secret_key_stops_the_application(monkeypatch):
     monkeypatch.delenv("JWT_SECRET_KEY")
     with pytest.raises(RuntimeError, match="JWT_SECRET_KEY"):
-        create_access_token(42)
+        create_access_token(42, "hachage-de-test")
 
 
 # --- Fichier de jeton ---
