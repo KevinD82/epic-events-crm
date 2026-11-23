@@ -1,84 +1,296 @@
 # Epic Events CRM — Projet 12
 
-Application CRM interne en **ligne de commande** avec Python, SQLAlchemy, PostgreSQL,
-authentification JWT, hachage Argon2 et permissions par département.
+Application CRM interne développée en Python et PostgreSQL, utilisable en ligne de commande.
 
-## Comment s'y retrouver ?
+Elle permet aux collaborateurs d'Epic Events de consulter et gérer les clients, les contrats et les événements, avec des droits différents selon leur département.
+
+## 1. Technologies utilisées
+
+- **Python 3.14** : développement de l'application.
+- **PostgreSQL** : stockage des données.
+- **SQLAlchemy** : modèles et accès à la base de données.
+- **Argon2** : hachage sécurisé des mots de passe.
+- **PyJWT** : authentification persistante.
+- **Rich** : affichage des données sous forme de tableaux.
+- **Sentry** : journalisation des erreurs et des opérations importantes.
+- **pytest** : tests unitaires et d'intégration.
+
+L'application n'utilise pas de framework web : elle fonctionne directement dans un terminal.
+
+## 2. Organisation du projet
 
 | Fichier | Rôle |
-| --- | --- |
-| `epicevents.py` | Commandes saisies par l'utilisateur et affichage des réponses |
-| `crm/services.py` | Règles métier et contrôles d'accès aux opérations |
-| `crm/repositories.py` | Requêtes de lecture/écriture SQLAlchemy |
-| `crm/models.py` | Tables et relations de la base de données |
-| `crm/permissions.py` | Matrice des droits par département |
-| `crm/auth.py` et `crm/security.py` | Authentification, jetons JWT et mots de passe |
-| `crm/validators.py` et `crm/prompts.py` | Validation et saisie au clavier |
-| `tests/unitaires/`, `tests/integration/` | Tests automatisés séparés par objectif |
+|---|---|
+| `epicevents.py` | Interface utilisateur et commandes |
+| `crm/models.py` | Modèles SQLAlchemy et relations |
+| `crm/repositories.py` | Accès aux données PostgreSQL |
+| `crm/services.py` | Règles métier et permissions |
+| `crm/permissions.py` | Droits des départements |
+| `crm/auth.py` | Connexion et gestion des JWT |
+| `crm/security.py` | Sécurité des mots de passe |
+| `crm/validators.py` | Validation des données |
+| `crm/prompts.py` | Saisie des informations |
+| `init_db.py` | Initialisation des tables |
+| `create_manager.py` | Création du premier gestionnaire |
+| `tests/` | Tests automatisés |
 
-## Installation
+Cette organisation sépare l'interface, la logique métier et l'accès aux données.
 
-Cette version utilise **Python 3.14 ou supérieur** pour afficher `*` pendant la saisie des mots de passe (`getpass(echo_char="*")`). Cela satisfait l'exigence du sujet « Python 3.9 ou supérieur », mais la version présente n'est pas compatible telle quelle avec Python 3.9–3.13.
+## 3. Installation
 
-1. Installer PostgreSQL et créer un utilisateur applicatif non privilégié et deux bases distinctes, par exemple `epicevents` et `epicevents_test`.
-2. Créer un environnement virtuel : `python -m venv env` puis l'activer.
-3. Installer les dépendances : `pip install -r requirements.txt` (seulement 7 dépendances directes sont listées ; pip installe le reste automatiquement).
-4. Copier `.env.example` en `.env`, puis compléter les paramètres PostgreSQL et une longue clé JWT générée aléatoirement.
-5. Initialiser les tables : `python init_db.py`.
-6. Créer le premier gestionnaire avec `python create_manager.py`, puis lancer `python epicevents.py` pour afficher les commandes.
+### Prérequis
 
-**Sécurité :** ne jamais committer `.env`, les fichiers `.backup`, les jetons ou les données personnelles. Ne pas utiliser `seed_demo.py` sur une base réelle.
+- Python 3.14
+- PostgreSQL
+- Un terminal PowerShell ou équivalent
 
-### Mise à jour d'une installation existante
+La version actuelle utilise `getpass(echo_char="*")` pour masquer les mots de passe. Cette fonctionnalité nécessite Python 3.14.
 
-La colonne `employee.must_change_password` est utilisée par l'étape 6.A.7. Elle est créée automatiquement sur une **nouvelle** base via `init_db.py`. Sur une base **existante**, `create_all()` ne suffit pas.
+### Préparer PostgreSQL
 
-- Faire et vérifier une sauvegarde PostgreSQL avant la modification.
-- Exécuter `migrations/001_must_change_password.sql` **sur la base `epicevents` existante**, depuis un client PostgreSQL / pgAdmin, ou via SQLAlchemy.
-- Vérifier que la colonne `must_change_password` existe et que les collaborateurs existants ont la valeur `FALSE`.
-- Ne pas réinitialiser ou supprimer la base de production pour appliquer cette migration.
+Créer un utilisateur applicatif non privilégié et deux bases distinctes :
 
-## Fonctionnement des mots de passe
+- `epicevents` : base principale.
+- `epicevents_test` : base réservée aux tests.
 
-Un collaborateur connecté peut lancer :
+Le compte applicatif doit disposer des droits nécessaires sur ces bases, sans utiliser le superutilisateur PostgreSQL.
 
-```text
+**Attention : les tests d'intégration peuvent réinitialiser la base de test. Ne jamais utiliser la base principale comme base de test.**
+
+### Créer l'environnement virtuel
+
+Sous Windows PowerShell :
+
+```powershell
+python -m venv env
+.\env\Scripts\Activate.ps1
+```
+
+### Installer les dépendances
+
+```powershell
+pip install -r requirements.txt
+```
+
+### Configurer les variables d'environnement
+
+Copier `.env.example` dans un nouveau fichier `.env` :
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Renseigner les paramètres de connexion PostgreSQL et la clé JWT.
+
+Pour générer une clé JWT :
+
+```powershell
+python -c "import secrets; print(secrets.token_urlsafe(64))"
+```
+
+La configuration comprend notamment :
+
+- `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`, `DB_NAME`
+- `TEST_DB_NAME`
+- `JWT_SECRET_KEY`
+- `JWT_EXPIRATION_MINUTES`
+- `SENTRY_DSN` (facultatif pour une utilisation locale sans Sentry)
+
+Ne jamais publier `.env` sur GitHub.
+
+### Initialiser le CRM
+
+```powershell
+python init_db.py
+```
+
+Cette commande crée les tables, les trois départements et le compte technique destiné aux clients à réattribuer.
+
+Créer ensuite le premier gestionnaire :
+
+```powershell
+python create_manager.py
+```
+
+Pour une base PostgreSQL existante ne possédant pas la colonne `must_change_password`, consulter `migrations/001_must_change_password.sql` et effectuer une sauvegarde avant toute migration.
+
+## 4. Utilisation du CRM
+
+Afficher les commandes disponibles :
+
+```powershell
+python epicevents.py
+```
+
+### Authentification
+
+```powershell
+python epicevents.py login
+python epicevents.py whoami
+python epicevents.py logout
 python epicevents.py change-password
 ```
 
-Un gestionnaire autorisé affiche les numéros internes avec :
+Un gestionnaire peut également réinitialiser le mot de passe d'un collaborateur :
 
-```text
+```powershell
+python epicevents.py reset-password 2
+```
+
+L'identifiant `2` est un exemple. Le collaborateur devra changer le mot de passe temporaire à sa prochaine connexion.
+
+### Consultation des données
+
+```powershell
+python epicevents.py clients
+python epicevents.py contracts
+python epicevents.py events
 python epicevents.py employees
 ```
 
-Il peut ensuite réinitialiser un mot de passe à partir de l'**ID numérique de base** affiché avant le nom :
+La liste des employés est réservée à la gestion.
 
-```text
-python epicevents.py reset-password 6
+### Filtres des contrats
+
+```powershell
+python epicevents.py contracts --unsigned
+python epicevents.py contracts --unpaid
 ```
 
-`6` est un **exemple d'ID SQL**, à ne pas confondre avec le numéro RH `S002`. Le mot de passe provisoire est affiché une seule fois. Il doit être transmis au salarié par un canal sécurisé et ne doit pas être copié dans un journal ou une capture d'écran. Le compte se connecte alors avec ce mot de passe, puis doit exécuter `change-password`. Toutes les autres commandes protégées sont refusées jusqu'au changement. Les jetons JWT établis avec l'ancien mot de passe ne sont plus acceptés.
+- `--unsigned` : contrats non signés.
+- `--unpaid` : contrats dont le paiement n'est pas terminé.
 
-La fonctionnalité « mot de passe oublié » est un **complément optionnel** au sujet : elle est terminée pour permettre de passer à l'étape 7, mais n'est pas indispensable au cahier des charges.
+### Filtres des événements
 
-## Tests
+```powershell
+python epicevents.py events --unassigned
+python epicevents.py events --mine
+```
+
+- `--unassigned` : événements sans support, accessible à la gestion.
+- `--mine` : événements attribués au collaborateur du support connecté.
+
+### Gestion des collaborateurs
+
+Commandes réservées au département gestion :
+
+```powershell
+python epicevents.py create-employee
+python epicevents.py update-employee 2
+python epicevents.py delete-employee 2
+```
+
+Lorsqu'un commercial est supprimé, ses clients sont conservés et rattachés au compte technique `C000`, en attente de réattribution.
+
+### Gestion des clients
+
+```powershell
+python epicevents.py create-client
+python epicevents.py update-client 1
+python epicevents.py reassign-client 1
+```
+
+Les droits dépendent du département connecté.
+
+### Gestion des contrats
+
+```powershell
+python epicevents.py create-contract
+python epicevents.py update-contract 1
+```
+
+La gestion peut créer et modifier les contrats. Un commercial peut modifier les contrats de ses propres clients, dans les limites de ses permissions.
+
+### Gestion des événements
+
+```powershell
+python epicevents.py create-event
+python epicevents.py assign-support 1
+python epicevents.py update-event 1
+```
+
+La création d'un événement nécessite un contrat signé. La gestion affecte le support ; le collaborateur du support peut modifier les événements qui lui sont confiés.
+
+**Les identifiants utilisés dans les exemples sont fictifs. Les commandes de création, modification et suppression agissent sur la base de données.**
+
+## 5. Sécurité
+
+L'application applique plusieurs mécanismes :
+
+- Hachage des mots de passe avec Argon2.
+- Authentification persistante avec JWT et expiration des sessions.
+- Invalidation des anciens jetons après un changement de mot de passe.
+- Permissions selon les départements gestion, commercial et support.
+- Contrôles d'accès avant les opérations sensibles.
+- Validation des données avant l'écriture en base.
+- Requêtes SQL construites avec SQLAlchemy.
+- Protection des paramètres sensibles dans un fichier `.env` ignoré par Git.
+
+Le principe du moindre privilège limite les actions aux collaborateurs autorisés.
+
+## 6. Journalisation avec Sentry
+
+Sentry est utilisé pour enregistrer :
+
+- Les exceptions inattendues.
+- La création d'un collaborateur.
+- La modification d'un collaborateur.
+- La signature d'un contrat.
+
+Les journaux métier transmettent des identifiants techniques plutôt que les informations personnelles des collaborateurs.
+
+La configuration utilise la variable `SENTRY_DSN` dans `.env`.
+
+Il convient de contrôler les informations techniques transmises dans les traces d'exception et de ne jamais journaliser volontairement des mots de passe ou des jetons JWT.
+
+## 7. Tests automatisés
+
+L'application possède des tests unitaires et des tests d'intégration.
+
+Pour les exécuter :
 
 ```powershell
 pytest -q
+```
+
+Pour mesurer la couverture du paquet `crm` :
+
+```powershell
 pytest --cov=crm --cov-report=term-missing
 ```
 
-Les tests d'intégration utilisent la base `TEST_DB_NAME`. **Cette base de test est vidée/recréée** par les fixtures : ne jamais donner à `TEST_DB_NAME` le nom d'une base contenant des données à conserver. Vérifier les noms dans `.env` avant `pytest`.
+**Dernière vérification locale : 325 tests réussis le 23 novembre 2026.**
 
-Pour alléger la suite, les tests unitaires de saisie conservent des cas représentatifs
-(plutôt que toutes les variantes équivalentes). La matrice complète des permissions
-reste vérifiée. **Ne supprimez pas des tests uniquement pour faire baisser leur nombre.**
+Les tests d'intégration utilisent la base configurée par `TEST_DB_NAME`, qui doit rester distincte de toute base contenant des données à conserver.
 
-## Étapes suivantes du sujet
+## 8. Schéma de la base de données
 
-- **Étape 7 :** ergonomie du terminal (Click / Rich facultatifs), filtres des contrats et événements, traitement des saisies et de `Ctrl+C`.
-- **Étape 8 :** intégration de Sentry pour erreurs inattendues, créations/modifications de collaborateurs, et signatures de contrats.
-- **Étape 9 :** documentation finale, schéma SQL, vérification des secrets, publication GitHub et soutenance.
+Le schéma relationnel est documenté dans :
 
-Voir `docs/etape_6_bilan.md` pour les fonctionnalités et points de vérification de l'étape 6.
+`docs/schema_bdd.md`
+
+Il présente les cinq entités principales :
+
+- Département
+- Collaborateur
+- Client
+- Contrat
+- Événement
+
+Il décrit les clés primaires, les clés étrangères et les principales relations entre les tables.
+
+## 9. Documentation complémentaire
+
+- `docs/schema_bdd.md` : schéma relationnel.
+- `docs/guide_debutant.md` : explication de l'architecture.
+- `docs/demo_requetes.sql` : exemples de requêtes SQL.
+- `docs/etape_6_bilan.md` : bilan des fonctionnalités développées.
+- `migrations/001_must_change_password.sql` : migration d'une base existante.
+
+## 10. Livraison
+
+Le projet est destiné à être publié sur GitHub avec son code source, sa documentation et ses tests.
+
+Le fichier `.gitignore` exclut notamment les secrets locaux, les environnements virtuels, les sauvegardes PostgreSQL et les fichiers temporaires.
+
+Avant toute publication, vérifier également qu'aucune information sensible n'est présente dans l'historique Git.
