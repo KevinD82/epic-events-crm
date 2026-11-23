@@ -3,9 +3,12 @@
 Usage : python epicevents.py <commande> [arguments]
 """
 
+import os
 import sys
 from getpass import getpass
 
+import sentry_sdk
+from dotenv import load_dotenv
 from rich.console import Console
 from rich.table import Table
 
@@ -40,6 +43,18 @@ from crm.validators import (
 console = Console()
 
 DEPARTMENT_CHOICES = ", ".join(sorted(ALL_DEPARTMENTS))
+
+
+def init_sentry() -> None:
+    """Initialise Sentry si une DSN est configurée."""
+    load_dotenv()
+    dsn = os.getenv("SENTRY_DSN")
+
+    if dsn:
+        sentry_sdk.init(
+            dsn=dsn,
+            traces_sample_rate=0,
+        )
 
 
 def _validate_department(value: str) -> str:
@@ -753,14 +768,25 @@ def main(argv: list[str]) -> int:
             command(**{filter_name: True})
         else:
             command(*values)
+
     except EXPECTED_ERRORS as error:
         print(f"Erreur : {error}")
         return 1
+
     except (KeyboardInterrupt, EOFError):
         print("\nOpération annulée.")
         return 130
+
+    except Exception as error:
+        # Envoie uniquement les erreurs inattendues à Sentry.
+        sentry_sdk.capture_exception(error)
+        sentry_sdk.flush(timeout=5)
+        print("Une erreur inattendue est survenue.")
+        return 1
+
     return 0
 
 
 if __name__ == "__main__":
+    init_sentry()
     sys.exit(main(sys.argv))

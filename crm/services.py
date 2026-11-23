@@ -5,6 +5,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Optional
 
+from sentry_sdk import logger as sentry_logger
 from sqlalchemy.orm import Session
 
 from crm import repositories
@@ -171,6 +172,12 @@ def create_employee(
     )
     repositories.add(session, employee)
     session.commit()
+
+    sentry_logger.info(
+        "Collaborateur créé : id={employee_id}",
+        employee_id=employee.id,
+    )
+
     return employee
 
 
@@ -238,6 +245,12 @@ def update_employee(
     employee.email = new_email
     employee.department = new_department
     session.commit()
+
+    sentry_logger.info(
+        "Collaborateur modifié : id={employee_id}",
+        employee_id=employee.id,
+    )
+
     return employee, moved_clients, freed_events
 
 
@@ -546,6 +559,7 @@ def update_contract(
     _check_remaining_amount(new_total, new_remaining)
 
     new_signed = contract.is_signed if is_signed is None else is_signed
+    just_signed = not contract.is_signed and new_signed
     if has_event and not new_signed:
         raise ValidationError("Ce contrat a déjà un événement : il doit rester signé.")
 
@@ -554,6 +568,13 @@ def update_contract(
     contract.remaining_amount = new_remaining
     contract.is_signed = new_signed
     session.commit()
+
+    if just_signed:
+        sentry_logger.info(
+            "Contrat signé : id={contract_id}",
+            contract_id=contract.id,
+        )
+
     return contract
 
 

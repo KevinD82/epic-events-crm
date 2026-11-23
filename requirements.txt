@@ -8,3 +8,4 @@ pytest-cov==7.1.0
 python-dotenv==1.2.4
 SQLAlchemy==2.1.5
 rich==15.0.0
+sentry-sdk==3.0.0
