@@ -180,7 +180,7 @@ python epicevents.py update-employee 2
 python epicevents.py delete-employee 2
 ```
 
-Lorsqu'un commercial est supprimé, ses clients sont conservés et rattachés au compte technique `C000`, en attente de réattribution.
+Lorsqu'un commercial est supprimé, ses clients sont conservés et rattachés au compte technique `C000`, en attente de réattribution. Ce compte n'est pas destiné à être utilisé comme un commercial ordinaire.
 
 ### Gestion des clients
 
@@ -259,7 +259,7 @@ Pour mesurer la couverture du paquet `crm` :
 pytest --cov=crm --cov-report=term-missing
 ```
 
-**Dernière vérification locale : 325 tests réussis le 23 novembre 2026.**
+**Dernière vérification locale : 325 tests réussis le 30 novembre 2026 (21,41 secondes).**
 
 Les tests d'intégration utilisent la base configurée par `TEST_DB_NAME`, qui doit rester distincte de toute base contenant des données à conserver.
 
@@ -281,10 +281,8 @@ Il décrit les clés primaires, les clés étrangères et les principales relati
 
 ## 9. Documentation complémentaire
 
-- `docs/schema_bdd.md` : schéma relationnel.
-- `docs/guide_debutant.md` : explication de l'architecture.
+- `docs/guide_demarrage.md` : explication de l'architecture.
 - `docs/demo_requetes.sql` : exemples de requêtes SQL.
-- `docs/etape_6_bilan.md` : bilan des fonctionnalités développées.
 - `migrations/001_must_change_password.sql` : migration d'une base existante.
 
 ## 10. Livraison
